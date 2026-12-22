@@ -12,7 +12,7 @@ Du leitest einen Bauernhof, ohne selbst Hand anzulegen. Die Mannschaft sucht sic
 
 ## Maschinen (Schwerpunkt)
 
-- 15 Arten, 42 Modelle, vier erfundene Marken: Brummer (robust), Halmer (schnell), Ostrad (günstig), Tannhof (sparsam)
+- 15 Arten, 46 Modelle, vier erfundene Marken: Brummer (robust), Halmer (schnell), Ostrad (günstig), Tannhof (sparsam)
 - Jede Maschine hat Zustand, Alter, Stunden, Lebenslauf, frei wählbaren Namen und Lack
 - Gebrauchtmarkt mit Einzelstücken und Eigenheiten wie treu, durstig, flott oder Klassiker. Angebote bleiben mindestens ein halbes Jahr
 - Geräte brauchen passende Zugkraft. Anhänger beschleunigen die Ernte, Frontlader verdoppeln den Lohn für Nebenarbeiten
