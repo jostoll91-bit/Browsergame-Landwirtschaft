@@ -57,7 +57,7 @@ export const MASCHINEN: Record<string, Modell> = {
   e8: m('drescher', 'tannhof', 'Kornstolz 8', 0, 4.4, 218000, 1.1, 1.14),
   e10: m('drescher', 'halmer', 'Ährenkönig 10', 0, 6.4, 345000, 1.2, 1.25),
   r2: m('roder', 'ostrad', 'Rodefix 2', 0, 1.2, 98000, 0.7, 1),
-  r6: m('roder', 'halmer', 'Rodefix 6', 0, 3.2, 290000, 1, 1.2),
+  r6: m('roder', 'halmer', 'Rodefix 6', 0, 3.2, 235000, 1, 1.2),
 };
 export const FAHRBAR: Art[] = ['traktor', 'drescher', 'roder'];
 export const STARTPARK: [string, number, number, Eigenheit[]][] = [['t75', 58, 21, ['treu']], ['t80', 47, 17, ['klapprig']], ['g3', 60, 14, []], ['s3', 62, 12, []], ['d12', 70, 9, []], ['f12', 66, 10, []]];

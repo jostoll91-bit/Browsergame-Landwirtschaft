@@ -119,7 +119,7 @@ export function neuerMonat(s: Stand) {
   if (s.geld > s.tilgung && s.kredit > 0) { const b = Math.min(s.tilgung, s.kredit); s.kredit -= b; s.geld -= b; }
   zweige(s);
   for (const k in s.markt) { const q = k as FruchtId; s.markt[q] = klemm(s.markt[q] + (1 - s.markt[q]) * 0.12 + (zufall(s) - 0.5) * (FRUECHTE[q].frisch ? 0.17 : 0.11), 0.7, 1.4); }
-  for (const k in s.stau) s.stau[k] *= 0.88;
+  for (const k in s.stau) s.stau[k] *= 0.84;
   marktMonat(s); vertragsMonat(s);
   if (m === 11) buche(s, 'Flächenprämie', flaeche(s) * (SPIEL.praemie + (istBio(s) ? BIO.praemie : 0)));
   if (s.verkauf === 'warten' && m === 2) verkaufeAlles(s);

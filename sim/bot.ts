@@ -3,7 +3,7 @@ import { MASCHINEN } from '../src/daten/maschinen.ts';
 import * as K from '../src/kern/index.ts';
 import type { Art, FruchtId, GebaeudeId, MarkeId, Stand } from '../src/typen.ts';
 
-export interface Stil { n: string; takt: number; bau?: GebaeudeId[]; folge?: FruchtId[][]; bio?: boolean; marke?: MarkeId; art?: 'neu' | 'gebraucht' | 'leasing' | 'geteilt'; wechsel?: boolean }
+export interface Stil { n: string; takt: number; bau?: GebaeudeId[]; folge?: FruchtId[][]; bio?: boolean; marke?: MarkeId; art?: 'neu' | 'gebraucht' | 'leasing' | 'geteilt'; wechsel?: boolean; tilgt?: number }
 export const STILE: Stil[] = [
   { n: 'nichts', takt: 0 }, { n: 'ruhig', takt: 30 }, { n: 'fleissig', takt: 6 },
   { n: 'acker', takt: 10, bau: ['lager', 'werkstatt', 'lager', 'solar', 'lager'] },
@@ -27,6 +27,7 @@ export function spiele(saatgut: number, stil: Stil, jahre: number, o: Parameters
     const [k, v] = K.engpass(s);
     if (stil.marke || stil.art) { if (v > 12 && k !== 'leute' && kauf((k === 'ps' ? 'traktor' : k) as Art)) { s.stau[k] = 0; klicks++; return; } }
     if (stil.bio && !K.istBio(s) && s.t > 420) { K.setzeBio(s, true); klicks++; }
+    if (stil.tilgt && K.jahr(s) >= stil.tilgt && s.kredit > 0) { if (s.geld > K.polster(s) + 5000) K.tilge(s, s.geld - K.polster(s)); return; }
     const plan = stil.bau?.find((g, i) => s.gebaeude[g] < stil.bau!.slice(0, i + 1).filter(x => x === g).length);
     if (plan && v < 25 && K.flaeche(s) > 60) { const st = K.bauStufe(s, plan)!; if (st.preis < s.geld - K.polster(s)) { K.baue(s, plan); klicks++; if (plan === 'lager') s.verkauf = 'warten'; return; } if (st.preis < (s.geld - K.polster(s)) * 3 && K.flaeche(s) > 110) return; }
     if (stil.n === 'milch' && s.gebaeude.stall && s.gebaeude.laden && !s.sortiment.includes('kaese')) K.setzeWare(s, 0, 'kaese');

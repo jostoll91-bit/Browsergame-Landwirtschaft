@@ -59,7 +59,7 @@ const VORLAGE: Record<KartenId, Vorlage> = {
     ],
     wald: (n, rand, x, y) => rand < 3 || n > (hash(x, y, 77) < 0.5 ? 0.1 : 0.6), wasser: (x, y) => Math.abs(x - 29.5 - Math.sin(y * 0.4) * 1.3) < 0.6 && y < 24,
     dorf: [24, 25, 7, 6], strassen: [[23, 27, 8, 1]], wege: [[24, 17, 1, 11], [5, 21, 7, 1], [6, 12, 10, 1], [17, 12, 10, 1]],
-    haeuser: [[24.6, 25.3], [26.6, 25.6], [28.6, 25.2], [24.8, 28.6], [27, 28.9]], kirche: [29, 28.7], raeder: [[4.5, 4.5], [31, 31]],
+    haeuser: [[24.6, 25.3], [26.6, 25.6], [28.6, 25.2], [24.8, 28.6], [27, 28.9]], kirche: [29, 28.7], raeder: [[4.5, 4.5], [31.5, 25]],
   },
 };
 function baue(id: KartenId): Karte {

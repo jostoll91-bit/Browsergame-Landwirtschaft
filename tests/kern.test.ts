@@ -82,3 +82,9 @@ test('ein Stand aus dem Prototyp lädt weiter', async () => {
   const { readFileSync } = await import('node:fs'); const alt = JSON.parse(readFileSync(new URL('./prototyp-stand.json', import.meta.url), 'utf8')); const s = K.lade(alt)!; assert.ok(s); assert.equal(s.geld, alt.geld); assert.equal(K.flaeche(s), alt.felder.filter((f: any) => f.besitz).reduce((n: number, f: any) => n + karte('boerde').spur[f.id].length, 0)); assert.equal(s.leute.length, alt.leute); K.vergehe(s, 720); gesund(s); assert.ok(s.zaehler.ernte > 3);
 });
 test('jede Maschinenart hat eine Aufgabe und jeder Traktor im Handel zieht etwas', () => { const arten = new Set(Object.values(MASCHINEN).map(m => m.art)); assert.equal(arten.size, 15); for (const m of Object.values(MASCHINEN)) if (!FAHRBAR.includes(m.art as Art)) assert.ok(Object.values(MASCHINEN).some(t => t.art === 'traktor' && t.ps >= m.ps), m.n); });
+test('der Rat ist immer brauchbar: ausführbar oder ohne Knopf, und nie Sparen bei vollem Konto', () => {
+  for (const karte of ALLE) { const s = neu(9, { karte }); for (let i = 0; i < 120; i++) { K.vergehe(s, 30); const v = K.vorschlag(s), g = s.geld; assert.ok(v.titel && v.text); if (v.tu) { assert.ok(v.kosten <= s.geld, v.titel); assert.ok(v.tu(), v.titel + ' ' + v.text); assert.ok(s.geld <= g + 100000); } s.geld = Math.max(s.geld, i > 60 ? 2e6 : 0); if (s.geld >= 2e6) assert.ok(!K.vorschlag(s).text.includes('Sparen'), v.text); } gesund(s); }
+});
+test('20 Hofjahre bringen regelmäßig Neues (H4)', async () => {
+  const { spiele, STILE } = await import('../sim/bot.ts'); const { s, verlauf } = spiele(11, STILE[2], 20); let still = 0, laengste = 0, vor = ''; for (const v of verlauf) { const jetzt = [v.ha, v.masch, v.ziele, v.leute].join(); still = jetzt === vor ? still + 1 : 0; laengste = Math.max(laengste, still); vor = jetzt; } assert.ok(laengste <= 4, `${laengste} Jahre ohne Neues`); assert.ok(Object.keys(s.ziele).length >= 15);
+});

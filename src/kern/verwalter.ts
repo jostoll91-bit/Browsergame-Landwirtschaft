@@ -13,7 +13,7 @@ export const polster = (s: Stand) => {
   return Math.max(s.regeln.reserve, 5000 + Math.max(0, fixkosten(s) - milch) * monate * 0.8 + eigene(s).reduce((n, f) => n + ha(s, f) * Math.max(...f.folge.map(k => FRUECHTE[k].kosten + FRUECHTE[k].duenger)), 0) * (monate > 3 ? 0.5 : 0.15));
 };
 /** Passendes Angebot für eine Geräteart: gebraucht oder neu, groß genug für die Fläche, bezahlbar. */
-export function suche(s: Stand, art: Art, minPs = 0, budget = s.geld - polster(s)): { n: string; preis: number; ps: number; tu: () => boolean } | null {
+export function suche(s: Stand, art: Art, minPs = 0, budget = s.geld - polster(s)): { n: string; preis: number; ps: number; l: number; tu: () => boolean } | null {
   const da = mitArt(s, art), best = Math.max(0, ...da.map(art === 'traktor' ? m => typ(m).ps : leistung)), ziel = art === 'traktor' ? 0 : flaeche(s) / 24, kraft = maxPs(s);
   const l = [
     ...(nurGebraucht(s) ? [] : Object.entries(MASCHINEN).filter(([, d]) => d.art === art && !d.nurAlt).map(([t, d]) => ({ n: d.n, typ: t, preis: d.preis, ps: d.ps, l: d.leistung, tu: () => kaufe(s, t, 'neu') }))),
@@ -37,18 +37,20 @@ export function vorschlag(s: Stand): Vorschlag {
     let a = suche(s, art, min);
     if (a && art !== 'traktor' && art !== 'drescher' && art !== 'roder') { // Bringt das Gerät ohne stärkeren Traktor überhaupt mehr?
       const best = Math.max(0, ...mitArt(s, art).map(leistung)), l = MASCHINEN[Object.keys(MASCHINEN).find(t => MASCHINEN[t].n === a!.n.split(',')[0])!].leistung;
-      if (best && l <= best * 1.15 && mitArt(s, art).length > 1) { art = 'traktor'; a = suche(s, 'traktor', maxPs(s) * 1.25); }
+      if (best && l <= best * 1.15 && mitArt(s, art).length > 1) { const t = suche(s, 'traktor', maxPs(s) * 1.25); if (t) { art = 'traktor'; a = t; } }
     }
-    return { titel: TEXT[k] || 'Es stockt.', text: a ? `Passend wäre: ${a.n} für ${euro(a.preis)}.` : `Spare auf etwas Größeres bei: ${ARTEN[art].n}.`, knopf: 'Anschaffen', kosten: a?.preis || 0, ort: 'maschinen', tu: a ? () => { const r = a!.tu(); if (r) s.stau[k] = 0; return r; } : undefined };
+    const billig = Math.min(...Object.values(MASCHINEN).filter(d => d.art === art && d.ps >= min && !d.nurAlt).map(d => d.preis));
+    if (a || billig > s.geld - p) return { titel: TEXT[k] || 'Es stockt.', text: a ? `Passend wäre: ${a.n} für ${euro(a.preis)}.` : `Dafür lohnt sich das Sparen: ${ARTEN[art].kurz}.`, knopf: 'Anschaffen', kosten: a?.preis || 0, ort: 'maschinen', tu: a ? () => { const r = a!.tu(); if (r) s.stau[k] = 0; return r; } : undefined };
   }
   const muede = s.maschinen.filter(m => m.zustand < 40 && m.art !== 'leasing').sort((a, b) => a.zustand - b.zustand).find(m => ueberholKosten(s, m) < s.geld - p);
   if (muede) return { titel: `${nameVon(muede)} ist müde geworden.`, text: `Eine Überholung kostet ${euro(ueberholKosten(s, muede))}.`, knopf: 'Überholen', kosten: ueberholKosten(s, muede), ort: 'maschinen', tu: () => ueberhole(s, muede.id) };
   if (bodenSchnitt(s) < 50) return { titel: 'Deine Böden sind müde.', text: 'Bohnen oder Kleegras in der Fruchtfolge bauen sie wieder auf.', knopf: '', kosten: 0, ort: 'felder' };
   const korn = eigene(s).filter(f => frucht(f).stroh).reduce((n, f) => n + ha(s, f), 0), frei = s.felder.filter(f => !f.besitz).sort((a, b) => ha(s, a) - ha(s, b)).find(f => abstand(s, f) < s.geld - p);
-  const extra = ([['presse', korn > 45], ['walze', korn > 60], ['anhaenger', hat(s, 'drescher') || hat(s, 'roder')], ['lader', flaeche(s) >= 60], ['pflug', flaeche(s) > 90], ['striegel', istBio(s)]] as [Art, boolean][]).find(([a, w]) => w && !hat(s, a) && suche(s, a));
+  const gross = (a: Art) => ((a === 'presse' && korn > 100) || (a === 'walze' && korn > 110)) && Math.max(...mitArt(s, a).map(leistung)) < 5;
+  const extra = ([['presse', korn > 45], ['walze', korn > 60], ['anhaenger', hat(s, 'drescher') || hat(s, 'roder')], ['lader', flaeche(s) >= 60], ['pflug', flaeche(s) > 90], ['striegel', istBio(s)]] as [Art, boolean][]).find(([a, w]) => w && (!hat(s, a) || (gross(a) && (suche(s, a)?.l || 0) > 5)) && suche(s, a));
   if (extra && (s.maschinen.length < 9 || !frei || s.lfd % 2)) { const a = suche(s, extra[0])!; return { titel: `Eine sinnvolle Ergänzung: ${ARTEN[extra[0]].kurz}.`, text: `${a.n} für ${euro(a.preis)}.`, knopf: 'Anschaffen', kosten: a.preis, ort: 'maschinen', tu: a.tu }; }
   if (frei && v < 25) return { titel: 'Du hast Luft für mehr Fläche.', text: `${ort(s, frei.id).n} mit ${ha(s, frei)} Hektar ist zu haben, Abstand ${euro(abstand(s, frei))}.`, knopf: 'Pachten', kosten: abstand(s, frei), ort: 'felder', tu: () => nimmFeld(s, frei.id, 'pacht') };
-  if (s.gebaeude.lager && s.verkauf === 'sofort') return { titel: 'Dein Lager steht leer.', text: 'Eingelagert bringt die Ernte im Spätwinter mehr.', knopf: 'Künftig einlagern', kosten: 0, ort: 'buero', tu: () => { s.verkauf = 'warten'; return true; } };
+  if (s.gebaeude.lager && s.verkauf === 'sofort' && s.geld > p * 1.7) return { titel: 'Dein Lager steht leer.', text: 'Eingelagert bringt die Ernte im Spätwinter mehr.', knopf: 'Künftig einlagern', kosten: 0, ort: 'buero', tu: () => { s.verkauf = 'warten'; return true; } };
   const bau = (['werkstatt', 'lager', 'solar', 'laden', 'stall', 'biogas'] as GebaeudeId[]).find(g => { const st = bauStufe(s, g); return st && s.gebaeude[g] === 0 && st.preis < s.geld - p; }) || (['lager', 'solar', 'laden', 'stall'] as GebaeudeId[]).find(g => { const st = bauStufe(s, g); return st && s.gebaeude[g] && st.preis < s.geld - p; });
   if (bau) { const st = bauStufe(s, bau)!; return { titel: 'Das Konto ist gut gefüllt.', text: `${GEBAEUDE[bau].n} (${st.t}) für ${euro(st.preis)}.`, knopf: 'Bauen', kosten: st.preis, ort: 'hof', tu: () => baue(s, bau) }; }
   return { titel: 'Der Hof läuft rund.', text: 'Lehn dich zurück und schau zu.', knopf: '', kosten: 0, ort: '' };

@@ -116,9 +116,11 @@ function lohnarbeit(s: Stand) {
     const g = gespann(s, geraeteFuer(s, z.frucht, art)); if (g.m && g.leistung > 1.1) { f.erledigt = 0; starteFeld(s, f, art, g, false, true); }
   }
   if (freieLeute(s) < 2) return;
+  // Kurz vor der eigenen Ernte bleiben Drescher und Roder zu Hause
+  const bald = (frisch: boolean) => s.felder.some(f => f.besitz && f.frucht !== 'klee' && !!frucht(f).frisch === frisch && (f.stufe === 'reif' || (f.stufe === 'wachsen' && f.reif - s.t < SPIEL.auswaertsTage + 4)));
   const wahl: [Art[], ArbeitId, number, number][] = [[['drescher'], 'ernte', 186, 300], [['roder'], 'ernte', 255, 330], [['grubber', 'pflug'], 'boden', 80, 335], [['saat'], 'saat', 80, 330], [['maeher'], 'mahd', 140, 260], [['presse'], 'stroh', 190, 250], [['spritze', 'striegel'], 'pflege', 95, 215], [['streuer'], 'duengen', 65, 190]];
   for (const [arten, art, a, b] of wahl) {
-    if (d < a || d > b || (ARBEIT[art].trocken && s.regen)) continue;
+    if (d < a || d > b || (ARBEIT[art].trocken && s.regen) || (arten[0] === 'drescher' && bald(false)) || (arten[0] === 'roder' && bald(true))) continue;
     const g = gespann(s, arten); if (!g.m || g.m.pause > s.t || (g.g && g.g.pause > s.t) || g.leistung < 1.5) continue;
     const j = leererJob(s), p = wer(s, art), satz = arten[0] === 'roder' ? 330 : ARBEIT[art].lohn;
     Object.assign(j, { typ: 'aus', art, wer: p?.id || 0, rest: SPIEL.auswaertsTage, ganz: SPIEL.auswaertsTage, leistung: g.leistung * personFaktor(p || undefined, art) * satz * SPIEL.auswaerts }); losfahren(s, j, g, RAND); return;
