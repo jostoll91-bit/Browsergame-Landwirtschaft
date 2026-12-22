@@ -24,7 +24,7 @@ export const MASCHINEN: Record<string, Modell> = {
 
   g3: m('grubber', 'ostrad', 'Grubber 3 m', 65, 1.2, 9000, 0.55),
   g5: m('grubber', 'brummer', 'Grubber 5 m', 120, 2.8, 21000, 0.78),
-  g7: m('grubber', 'halmer', 'Grubber 7 m', 200, 5, 52000, 0.96),
+  g7: m('grubber', 'halmer', 'Grubber 7 m', 180, 5, 44000, 0.96),
   g9: m('grubber', 'tannhof', 'Grubber 9 m', 280, 7.6, 84000, 1.1),
   p3: m('pflug', 'ostrad', 'Dreischarpflug', 70, 0.9, 8000, 0.45),
   p5: m('pflug', 'brummer', 'Fünfscharpflug', 125, 2, 22000, 0.62),
