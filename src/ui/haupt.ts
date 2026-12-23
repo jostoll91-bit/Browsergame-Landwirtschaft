@@ -16,6 +16,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const an: Ansicht = { auswahl: null, ueber: null, folge: 0, pur: false };
 let s: Stand, gedrueckt = false, gesehen = 0, neuKarte: KartenId = 'boerde', neuArt = 'frei', vorteil = 'kapital', fotoJahr = 0, kinoAb = 0, dialogZu: (() => void) | null = null;
 const schmal = () => innerWidth <= 820;
+/** Tafel zu- oder aufklappen; der Zustand wird gemerkt. */
+const klappe = (zu: boolean) => { einstellung.zu = zu; main.classList.toggle('zu', zu); };
 
 // ---------------- Auffrischen ----------------
 const alt: Record<string, string> = {};
@@ -25,28 +27,30 @@ function setze(id: string, html: string) {
 }
 const male = () => { for (const c of document.querySelectorAll<HTMLCanvasElement>('#tafel canvas[data-typ]')) { const d = MASCHINEN[c.dataset.typ!]; portraet(c, d, c.dataset.lack!); } };
 const TIPPS: [string, string][] = [
-  ['Schau erst einmal zu.', 'Deine Leute arbeiten von allein. Unten links siehst du, was gerade läuft. Tippe darauf, um mitzufahren.'],
+  ['Schau erst einmal zu.', 'Deine Leute arbeiten von allein. Deine Felder sind gelb umrandet, die Schilder zeigen, was dort wächst und wie weit es ist.'],
   ['Tippe ein Feld an.', 'Dort legst du fest, welche Früchte nacheinander wachsen. Mehr musst du auf dem Feld nie tun.'],
   ['Stöbere bei den Gebrauchten.', 'Unter Maschinen warten Einzelstücke. Größere Geräte brauchen einen stärkeren Traktor.'],
   ['Hier steht künftig immer ein Rat.', 'Er nennt den größten Engpass oder die beste nächste Anschaffung. Du kannst ihn auch einfach ignorieren.'],
 ];
 function rat() {
   if (einstellung.tipp < TIPPS.length) { const [t, d] = TIPPS[einstellung.tipp]; return `<b>${t}</b><p>${d}</p><div class="tat">${knopf('tipp', einstellung.tipp === TIPPS.length - 1 ? 'Alles klar' : 'Weiter')}${knopf('tippWeg', 'Ausblenden', { k: 'hell' })}</div>`; }
-  const e = K.ereignis(s.ereignis), v = K.vorschlag(s);
-  return `${e ? `<button class="brief" data-a="ereignis"><b>${e.n}</b><span>Jemand wartet auf eine Antwort. Es eilt nicht.</span></button>` : ''}<div class="kern"><b>${esc(v.titel)}</b><p>${esc(v.text)}</p>${v.tu ? knopf('rat', v.knopf, { klein: v.kosten ? euro(v.kosten) : '' }) : v.ort ? knopf('hin:' + v.ort, 'Ansehen', { k: 'hell' }) : ''}</div>`;
+  const e = K.ereignis(s.ereignis), v = K.vorschlag(s), ruhe = !v.tu && !v.ort; // ohne Rat bleibt die Karte frei
+  return `${e ? `<button class="brief" data-a="ereignis"><b>${e.n}</b><span>Jemand wartet auf eine Antwort. Es eilt nicht.</span></button>` : ''}${ruhe ? '' : `<div class="kern"><b>${esc(v.titel)}</b><p>${esc(v.text)}</p>${v.tu ? knopf('rat', v.knopf, { klein: v.kosten ? euro(v.kosten) : '' }) : v.ort ? knopf('hin:' + v.ort, 'Ansehen', { k: 'hell' }) : ''}</div>`}`;
 }
 function auffrischen(zwang = false) {
   const d = K.jahrTag(s.t);
   setze('datum', `${MONATE[Math.floor(d / 30)]}, Jahr ${K.jahr(s)}`); setze('wetter', K.winterruhe(s) ? 'Winterruhe' : s.regen ? K.jahrTag(s.t) > 180 && K.jahrTag(s.t) < 300 ? 'Regen, Erntepause' : 'Regen' : 'trocken'); $('jahrbalken').style.width = d / 3.6 + '%';
   setze('geld', euro(s.geld)); setze('kreditzeile', s.kredit > 0 ? `Kredit ${euro(s.kredit)}` : 'schuldenfrei');
   for (const t of [0, 1, 3, 8]) { const b = $('t' + t); b.className = t === einstellung.tempo ? 'an' : ''; b.setAttribute('aria-pressed', String(t === einstellung.tempo)); }
-  setze('rat', rat());
-  setze('arbeit', s.jobs.filter(j => j.typ !== 'heim').sort((a, b) => +(a.typ === 'aus') - +(b.typ === 'aus')).slice(0, 7).map(j => {
+  an.frei = ui.reiter === 'felder' && !einstellung.zu; setze('rat', rat());
+  const laeuft = s.jobs.filter(j => j.typ !== 'heim');
+  setze('arbeit', (laeuft.length ? `<button class="kopf" data-a="liste" aria-expanded="${einstellung.liste}"><span>${laeuft.length === 1 ? '1 Arbeit läuft' : laeuft.length + (schmal() ? ' Arbeiten' : ' Arbeiten laufen')}</span><span>${einstellung.liste ? 'weniger' : 'zeigen'}</span></button>` : '') + (!einstellung.liste ? '' : laeuft.sort((a, b) => +(a.typ === 'aus') - +(b.typ === 'aus')).slice(0, 7).map(j => {
     const f = s.felder.find(q => q.id === j.feld), p = f && j.typ !== 'abfuhr' ? f.erledigt / K.ha(s, f) : j.ganz ? 1 - j.rest / j.ganz : 0, name = j.typ === 'neben' ? NEBEN[j.art as NebenId].n : j.typ === 'aus' ? 'Lohnarbeit' : j.typ === 'abfuhr' ? 'Ernte abfahren' : j.art === 'ernte' && f && FRUECHTE[f.frucht].frisch && f.besitz ? 'Roden' : ARBEIT[j.art as ArbeitId].n;
     return `<button ${j.m ? `data-a="folge:${j.m}"` : 'disabled'} class="${j.lohn ? 'lohn' : ''} ${an.folge && an.folge === j.m ? 'folgt' : ''}" style="--p:${Math.round(p * 100)}%"><span>${name}</span><span>${j.typ === 'aus' ? 'auswärts' : j.typ === 'neben' ? 'am Hof' : K.ort(s, j.feld).n}</span></button>`;
-  }).join(''));
-  setze('meldung', s.log.filter(l => l.nr > gesehen).slice(0, 3).map(l => `<div class="${l.art}">${esc(l.text)}</div>`).join(''));
-  setze('reiter', [['felder', 'Felder'], ['maschinen', 'Maschinen'], ['hof', 'Hof'], ['buero', 'Büro'], ['ziele', 'Ziele']].map(([k, n]) => `<button data-a="reiter:${k}" class="${k === ui.reiter ? 'an' : ''}">${n}</button>`).join(''));
+  }).join('')));
+  // Nur Seltenes meldet sich auf der Karte; der Alltag steht auf den Feldschildern und in der Chronik
+  setze('meldung', s.log.filter(l => l.nr > gesehen && (l.art === 'ziel' || l.art === 'warn')).slice(0, 3).map(l => `<div class="${l.art}">${esc(l.text)}</div>`).join(''));
+  setze('reiter', [['felder', 'Felder'], ['maschinen', 'Maschinen'], ['hof', 'Hof'], ['buero', 'Büro'], ['ziele', 'Ziele']].map(([k, n]) => `<button data-a="reiter:${k}" class="${k === ui.reiter && !einstellung.zu ? 'an' : ''}">${n}</button>`).join('') + (einstellung.zu ? '' : '<button class="zumachen" data-a="schliesseTafel" aria-label="Menü schließen">×</button>'));
   $('folgen').hidden = !an.folge || an.pur; if (an.folge) { const m = s.maschinen.find(q => q.id === an.folge); setze('folgename', m ? 'Unterwegs mit: ' + esc(K.nameVon(m)) : ''); if (!m) an.folge = 0; }
   const t = document.activeElement; if (zwang || (!gedrueckt && !(t && $('tafel').contains(t) && /SELECT|INPUT|TEXTAREA/.test(t.tagName) && (t as HTMLInputElement).type !== 'checkbox'))) { const vor = alt.tafel; setze('tafel', tafel(s)); if (alt.tafel !== vor) male(); }
 }
@@ -74,13 +78,13 @@ function pur(ein: boolean) { an.pur = ein; document.body.classList.toggle('pur',
 const ok = (r: unknown, art = 'kauf') => { if (r) klang(art); };
 const TAT: Record<string, (...a: string[]) => void> = {
   tempo(t) { einstellung.tempo = +t; }, zoom(f) { zoome(sicht.w / 2, sicht.h / 2, +f); }, tipp() { einstellung.tipp++; }, tippWeg() { einstellung.tipp = 99; },
-  reiter(k) { if (k === ui.reiter && !ui.feld && !ui.maschine && schmal()) main.classList.toggle('zu'); else main.classList.remove('zu'); ui.feld = null; an.auswahl = null; ui.maschine = 0; ui.reiter = k; ui.frage = ''; $('tafel').scrollTop = 0; },
-  unter(k) { ui.unter[ui.reiter] = k; ui.frage = ''; $('tafel').scrollTop = 0; }, hin(k) { TAT.reiter(k); if (k === 'maschinen') ui.unter.maschinen = 'haendler'; main.classList.remove('zu'); },
+  reiter(k) { klappe(k === ui.reiter && !ui.feld && !ui.maschine && !einstellung.zu); ui.feld = null; an.auswahl = null; ui.maschine = 0; ui.reiter = k; ui.frage = ''; $('tafel').scrollTop = 0; },
+  unter(k) { ui.unter[ui.reiter] = k; ui.frage = ''; $('tafel').scrollTop = 0; }, hin(k) { TAT.reiter(k); if (k === 'maschinen') ui.unter.maschinen = 'haendler'; klappe(false); },
   feld(id) { ui.feld = an.auswahl = id || null; if (id) { an.folge = 0; const r = K.ort(s, id).r; zentriere(r[0] + r[2] / 2, r[1] + r[3] / 2); } $('tafel').scrollTop = 0; },
   land(id, a) { ok(K.nimmFeld(s, id, a as 'pacht' | 'kauf')); }, ende(id) { K.kuendige(s, id); }, zuerst(id) { const f = K.feld(s, id); f.zuerst = !f.zuerst; },
   fuerAlle() { const f = K.feld(s, ui.feld!), q = [...f.folge]; K.eigene(s).forEach((z, i) => { if (z !== f) K.setzeFolge(s, z.id, q.map((_, j) => q[(i + j) % q.length])); }); K.melde(s, 'Fruchtfolge für alle Felder übernommen.', 'gut'); },
   maschine(id) { ui.maschine = +id; ui.frage = ''; $('tafel').scrollTop = 0; }, kauf(t, a) { ok(K.kaufe(s, t, a as Kaufart)); }, gebraucht(nr) { ok(K.kaufeGebraucht(s, +nr)); }, weg(id) { ok(K.verkaufeMaschine(s, +id)); ui.maschine = 0; ui.frage = ''; }, ueberhole(id) { ok(K.ueberhole(s, +id)); }, lack(id, f) { const m = s.maschinen.find(q => q.id === +id); if (m) m.lack = f; },
-  frucht(i) { K.setzeFolge(s, ui.feld!, FOLGEN[+i].f); }, folge(id) { an.folge = an.folge === +id ? 0 : +id; if (an.folge && sicht.zoom < 1) sicht.zoom = 1.15; if (an.folge && schmal()) main.classList.add('zu'); }, folgeEnde() { an.folge = 0; },
+  frucht(i) { K.setzeFolge(s, ui.feld!, FOLGEN[+i].f); }, folge(id) { an.folge = an.folge === +id ? 0 : +id; if (an.folge && sicht.zoom < 1) sicht.zoom = 1.15; if (an.folge && schmal()) klappe(true); }, folgeEnde() { an.folge = 0; }, liste() { einstellung.liste = !einstellung.liste; }, schliesseTafel() { klappe(true); ui.feld = an.auswahl = null; ui.maschine = 0; },
   frage(k) { ui.frage = k; }, einstellen() { ok(K.stelleEin(s)); }, entlasse(id) { K.entlasse(s, +id); ui.frage = ''; }, bau(k) { ok(K.baue(s, k as GebaeudeId)); }, bio() { ok(K.setzeBio(s, !K.istBio(s))); ui.frage = ''; }, haltung(k) { s.haltung = k as 'stall' | 'weide'; },
   verkauf(k) { s.verkauf = k as Stand['verkauf']; }, alles() { ok(K.verkaufeAlles(s)); }, tilge(b) { ok(K.tilge(s, +b)); }, leihe() { K.leihe(s, 25000); }, vertrag(nr) { ok(K.nimmVertrag(s, +nr)); }, rat() { ok(K.vorschlag(s).tu?.()); },
   ereignis: ereignisDialog, antwort(i) { $('dialog').hidden = true; if (K.antworte(s, +i)) klang('gut'); }, zu: schliesse, hilfe, neuwahl: neuDialog, plaetze, sichern: () => sichern(), uebergabe() { neuKarte = (Object.keys(KARTEN) as KartenId[]).find(k => !s.besucht.includes(k)) || 'boerde'; uebergabeDialog(); },
@@ -93,7 +97,7 @@ const TAT: Record<string, (...a: string[]) => void> = {
 document.addEventListener('click', e => { starteTon(); schalteTon(einstellung.ton); const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-a]'); if (!b || b.disabled || !b.dataset.a) return; const [k, ...a] = b.dataset.a.split(':'); klang('klick'); TAT[k]?.(...a); auffrischen(true); if (k !== 'zoom') speichere(s); });
 document.addEventListener('change', e => {
   const t = e.target as HTMLInputElement, d = t.dataset;
-  if (d.w === 'ton') { einstellung.ton = t.checked; schalteTon(t.checked); merke(); } else if (d.w === 'licht') { einstellung.licht = sicht.licht = t.checked; merke(); } else if (d.w === 'ernte' || d.w === 'rest') s.lohn[d.w] = t.checked; else if (d.w === 'lohnarbeit' || d.w === 'nebenarbeit') s[d.w] = t.checked; else if (d.w === 'tilgen' || d.w === 'verwalter') s.regeln[d.w] = t.checked;
+  if (d.w === 'ton') { einstellung.ton = t.checked; schalteTon(t.checked); merke(); } else if (d.w === 'licht') { einstellung.licht = sicht.licht = t.checked; merke(); } else if (d.w === 'schilder') { einstellung.schilder = an.schilder = t.checked; merke(); } else if (d.w === 'ernte' || d.w === 'rest') s.lohn[d.w] = t.checked; else if (d.w === 'lohnarbeit' || d.w === 'nebenarbeit') s[d.w] = t.checked; else if (d.w === 'tilgen' || d.w === 'verwalter') s.regeln[d.w] = t.checked;
   if (d.slot) { K.setzeFolge(s, ui.feld!, [0, 1, 2, 3].map(i => $<HTMLSelectElement>('slot' + i).value).filter(Boolean) as FruchtId[]); t.blur(); alt.tafel = ''; } if (d.ware) { K.setzeWare(s, +d.ware, t.value); t.blur(); alt.tafel = ''; } if (d.wahl === 'art') { ui.art = t.value as Art; t.blur(); }
   if (d.mname) { const m = s.maschinen.find(q => q.id === +d.mname!); if (m) { m.name = t.value.trim().slice(0, 22); K.pruefeZiele(s); } } const n = Math.max(0, Math.min(1e7, +t.value || 0)); if (d.regel) s.regeln[d.regel as 'reserve' | 'limit'] = n; if (d.preis) { if (n) s.regeln.preis[d.preis as FruchtId] = n; else delete s.regeln.preis[d.preis as FruchtId]; }
   auffrischen(d.w !== undefined || !!d.slot || !!d.ware || !!d.wahl); speichere(s);
@@ -112,7 +116,7 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; zug += Math.abs(dx) + Math.abs(dy); if (zug > 8) an.folge = 0; sicht.x -= dx / sicht.zoom / zeiger.size; sicht.y -= dy / sicht.zoom / zeiger.size; klemmeSicht();
   if (zeiger.size === 2) { const [a, b] = [...zeiger.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = cv.getBoundingClientRect(); if (abstand) zoome((a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top, d / abstand); abstand = d; }
 });
-const loslassen = (e: PointerEvent) => { if (zeiger.delete(e.pointerId) && e.type === 'pointerup' && zug < 8 && !an.pur) { const m = maschineBei(e), f = feldBei(e); if (m) { ui.reiter = 'maschinen'; ui.maschine = m; ui.feld = an.auswahl = null; } else { ui.feld = an.auswahl = f; if (f) { ui.reiter = 'felder'; ui.maschine = 0; } } if (m || f) { main.classList.remove('zu'); $('tafel').scrollTop = 0; } auffrischen(true); } abstand = 0; };
+const loslassen = (e: PointerEvent) => { if (zeiger.delete(e.pointerId) && e.type === 'pointerup' && zug < 8 && !an.pur) { const m = maschineBei(e), f = feldBei(e); if (m) { ui.reiter = 'maschinen'; ui.maschine = m; ui.feld = an.auswahl = null; } else { if (!f && (ui.feld || ui.maschine)) { klappe(true); ui.maschine = 0; } ui.feld = an.auswahl = f; if (f) { ui.reiter = 'felder'; ui.maschine = 0; } } if (m || f) { klappe(false); $('tafel').scrollTop = 0; } auffrischen(true); } abstand = 0; };
 cv.addEventListener('pointerup', loslassen); cv.addEventListener('pointercancel', loslassen); cv.addEventListener('pointerleave', () => { an.ueber = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoome(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0013)); }, { passive: false });
 addEventListener('keydown', e => {
@@ -125,7 +129,7 @@ addEventListener('keydown', e => {
 function foto() { const c = document.createElement('canvas'), m = { ...sicht }; c.width = 480; c.height = 270; Object.assign(sicht, { w: 480, h: 270, dpr: 1, zoom: 0.42, licht: false }); zentriere(17, 17.5); zeichne(c.getContext('2d')!, s, 1000, { auswahl: null, ueber: null, folge: 0, pur: true }); Object.assign(sicht, m); try { merkeBild({ jahr: K.jahr(s), bild: c.toDataURL('image/jpeg', 0.72) }); } catch { /* ohne Bild weiter */ } }
 function kino(now: number) { if (now < kinoAb) return; kinoAb = now + 22000; const l = s.jobs.filter(j => j.m && j.phase === 'arbeit' && j.typ !== 'aus' && j.m !== an.folge); an.folge = l.length ? l[Math.floor(Math.random() * l.length)].m : 0; if (!an.folge) zentriere(18, 19); sicht.zoom = Math.max(1.1, Math.min(1.6, sicht.w / 760)); }
 {
-  const stand = lade(einstellung.platz); s = stand?.s || K.neuesSpiel(); sicht.ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; sicht.licht = einstellung.licht; fotoJahr = K.jahrTag(s.t) > 195 ? K.jahr(s) : K.jahr(s) - 1; const ctx = cv.getContext('2d')!;
+  const stand = lade(einstellung.platz); s = stand?.s || K.neuesSpiel(); sicht.ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; sicht.licht = einstellung.licht; an.schilder = einstellung.schilder; main.classList.toggle('zu', einstellung.zu); fotoJahr = K.jahrTag(s.t) > 195 ? K.jahr(s) : K.jahr(s) - 1; const ctx = cv.getContext('2d')!;
   const groesse = () => { const r = $('buehne').getBoundingClientRect(); sicht.w = Math.max(1, r.width); sicht.h = Math.max(1, r.height); sicht.dpr = Math.min(2, devicePixelRatio || 1); cv.width = sicht.w * sicht.dpr; cv.height = sicht.h * sicht.dpr; }; new ResizeObserver(groesse).observe($('buehne')); groesse(); sicht.zoom = Math.max(0.55, Math.min(1.15, sicht.w / 900)); zentriere(17.5, 18);
   if (!stand) hilfe(); else { gesehen = s.log[0]?.nr || 0; const n = einstellung.tempo ? K.nachholen(s, (Date.now() - stand.zeit) / 1000 * einstellung.tempo) : null; if (n && n.tage > 20) zeige(`<h2>Willkommen zurück</h2><p>Der Hof hat ${n.tage} Tage ohne dich weitergearbeitet und ${n.ernten} ${n.ernten === 1 ? 'Ernte' : 'Ernten'} eingefahren.</p><p><b>${n.geld >= 0 ? 'Mehr' : 'Weniger'} auf dem Konto: ${euro(Math.abs(n.geld))}</b></p>${los('Weiter')}`); }
   let zuletzt = performance.now(), tafelAb = 0, tonAb = 0, versteckt = 0, laut = s.log[0]?.nr || 0;

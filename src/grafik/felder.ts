@@ -15,6 +15,8 @@ function gestalt(k: FruchtId, g: number) {
   if (k === 'klee') h = 0.25 + 0.75 * g; else if (c.winter) h = g < 0.5 ? 0.04 + g * 0.24 : 0.16 + Math.min(1, (g - 0.5) / 0.33) * 0.84; else h = 0.03 + Math.min(1, g / 0.65) * 0.97;
   return { h: HOEHE[k] * h, reife: k === 'klee' || k === 'ruebe' ? 0 : Math.max(0, Math.min(1, (g - 0.84) / 0.15)) };
 }
+/** Aktuelle Höhe eines Bestands in Bildpunkten. */
+export const bestandsHoehe = (k: FruchtId, g: number) => gestalt(k, g).h;
 export function bestand(x: number, y: number, k: FruchtId, g: number, tag: number, quer: boolean, o: { winter?: boolean; nass?: boolean; fremd?: boolean; trocken?: boolean }, objekte: Objekt[]) {
   const [a, b] = iso(x, y), v = hash(x, y, 2) * 0.1, { h, reife } = gestalt(k, g), q = FRUECHTE[k], bluete = k === 'raps' && tag > 100 && tag < 146 ? Math.min(1, (tag - 100) / 8, (146 - tag) / 8) : 0;
   const rillen = (farbe: string, n: number, br = 1) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (quer) linie(farbe, br, ...iso(x + t, y), ...iso(x + t, y + 1)); else linie(farbe, br, ...iso(x, y + t), ...iso(x + 1, y + t)); } };

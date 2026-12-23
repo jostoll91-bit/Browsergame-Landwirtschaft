@@ -88,3 +88,8 @@ test('der Rat ist immer brauchbar: ausführbar oder ohne Knopf, und nie Sparen b
 test('20 Hofjahre bringen regelmäßig Neues (H4)', async () => {
   const { spiele, STILE } = await import('../sim/bot.ts'); const { s, verlauf } = spiele(11, STILE[2], 20); let still = 0, laengste = 0, vor = ''; for (const v of verlauf) { const jetzt = [v.ha, v.masch, v.ziele, v.leute].join(); still = jetzt === vor ? still + 1 : 0; laengste = Math.max(laengste, still); vor = jetzt; } assert.ok(laengste <= 4, `${laengste} Jahre ohne Neues`); assert.ok(Object.keys(s.ziele).length >= 15);
 });
+test('das Feldschild sagt in jeder Lage etwas Kurzes und Passendes', () => {
+  const s = neu(8), arten = new Set<string>(); K.setzeFolge(s, 'garten', ['klee', 'kartoffel']);
+  for (let i = 0; i < 1440; i++) { K.vergehe(s, 1); for (const f of K.eigene(s)) { const k = K.kurzstatus(s, f); assert.ok(k.frucht && k.text && k.text.length <= 28, k.text); assert.ok(k.anteil >= 0 && k.anteil <= 1.0001, `${k.text} ${k.anteil}`); assert.ok(!/undefined|NaN/.test(k.text)); arten.add(k.art); if (s.jobs.some(j => j.typ === 'feld' && j.feld === f.id)) assert.equal(k.art, 'arbeit'); } }
+  assert.equal(arten.size, 4);
+});

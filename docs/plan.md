@@ -1,6 +1,6 @@
 # Fahrplan: Hof & Halm
 
-Stand: 22.12.2026, Version 1.0.0-rc.1
+Stand: 22.12.2026, Version 1.0.0-rc.2
 
 ## Etappen
 

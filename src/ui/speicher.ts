@@ -1,8 +1,8 @@
 // Speicherplätze, Einstellungen, Jahresbilder. Jeder Zugriff darf fehlschlagen (privates Fenster, voller Speicher).
 import * as K from '../kern/index.ts';
 import type { Stand } from '../typen.ts';
-export interface Einstellung { ton: boolean; licht: boolean; tempo: number; platz: number; tipp: number }
-const STANDARD: Einstellung = { ton: true, licht: true, tempo: 1, platz: 1, tipp: 0 };
+export interface Einstellung { ton: boolean; licht: boolean; tempo: number; platz: number; tipp: number; schilder: boolean; zu: boolean; liste: boolean }
+const STANDARD: Einstellung = { ton: true, licht: true, tempo: 1, platz: 1, tipp: 0, schilder: true, zu: true, liste: false };
 const lies = (k: string) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const schreib = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 export const einstellung: Einstellung = { ...STANDARD, ...lies('hofhalm_einstellung') };

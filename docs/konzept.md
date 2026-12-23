@@ -2,6 +2,15 @@
 
 Du leitest einen Bauernhof, ohne selbst Hand anzulegen. Die Mannschaft sucht sich ihre Arbeit, du bestimmst die Richtung. Wer zuschaut, wird unterhalten. Wer entscheidet, wächst schneller.
 
+## Was man sieht
+
+Die Karte trägt das Wesentliche, alles andere liegt eine Ebene tiefer.
+
+- **Eigene Felder** sind immer gelb umrandet. Ein Schild zeigt Frucht, Stand („Ernte im August“, „wird gedroschen“) und einen Balken: grün für Wachstum, orange für laufende Arbeit. Ein gelber Punkt heißt, dass das Feld wartet. Weit herausgezoomt bleiben Frucht und Balken.
+- **Meldungen** erscheinen nur bei erreichten Zielen und bei Reparatur oder Bank. Ernten und Verkäufe stehen in der Chronik.
+- **Das Menü** ist zu, bis man es braucht. Die Liste der laufenden Arbeiten ist eingeklappt. Der Rat verschwindet, wenn es nichts zu raten gibt.
+- **Freie Felder** sind nur bei offenem Reiter „Felder“ mit einem Plus markiert.
+
 ## Kreislauf
 
 1. **Jahr:** Bodenbearbeitung, Aussaat, Pflege und Ernte folgen dem Kalender. Ein Jahr dauert bei Tempo 1× gut sieben Minuten.

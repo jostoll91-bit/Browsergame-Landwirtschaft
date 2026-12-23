@@ -11,7 +11,7 @@ try {
     const kontext = await browser.newContext({ viewport: { width, height } }), p = await kontext.newPage(), fehler = [], fremd = [];
     p.on('pageerror', e => fehler.push(e.message)); p.on('console', m => m.type() === 'error' && fehler.push(m.text())); p.on('request', q => { if (!/^(http:\/\/localhost|data:|blob:)/.test(q.url())) fremd.push(q.url()); });
     const hof = f => p.evaluate(f); await p.goto(url); await p.click('#dialog .gross'); assert.ok(await p.isHidden('#dialog'));
-    const t0 = await hof(() => __hof.s.t); await p.waitForTimeout(1500); assert.ok(await hof(() => __hof.s.t) > t0 + 0.5, 'Zeit läuft');
+    assert.equal(await hof(() => [__hof.an.schilder, document.querySelector('main').classList.contains('zu')].join()), 'true,true', 'Start: Schilder an, Menü zu'); const t0 = await hof(() => __hof.s.t); await p.waitForTimeout(1500); assert.ok(await hof(() => __hof.s.t) > t0 + 0.5, 'Zeit läuft');
     // Feld auf der Karte antippen, Fruchtfolge ändern
     await p.click('[data-a=tippWeg]'); const xy = await hof(() => { const { sicht: v, zentriere } = __hof; zentriere(14, 14); const r = document.getElementById('cv').getBoundingClientRect(); return [r.left + v.w / 2, r.top + v.h / 2]; }); await p.mouse.click(xy[0], xy[1]); assert.equal(await p.innerText('#tafel h2'), 'Lange Breite'); await p.selectOption('#slot3', 'kartoffel'); assert.equal(await hof(() => __hof.s.felder.find(f => f.id === 'lang').folge.at(-1)), 'kartoffel'); await p.click('[data-a^="frucht:1"]'); assert.equal(await hof(() => __hof.s.felder.find(f => f.id === 'lang').folge.join()), 'bohne,weizen,klee');
     // Alle Tafeln: nichts läuft über den Rand

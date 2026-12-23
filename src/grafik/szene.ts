@@ -5,7 +5,7 @@ import { B, DEICH, DORF, FELD, GRAS, H, HOF, STRASSE, WALD, WASSER, WEG, WEIDE, 
 import * as K from '../kern/index.ts';
 import type { Stand } from '../typen.ts';
 import { fahrzeug, lackVon } from './fahrzeuge.ts';
-import { feldKachel, type Objekt } from './felder.ts';
+import { bestandsHoehe, feldKachel, type Objekt } from './felder.ts';
 import { baeume, baum, dorf, hof, neben, verkehr, wild, windrad } from './welt.ts';
 import { bild, dunkel, iso, kreis, lichter, linie, misch, PAL, raute, sicht, vieleck, zentriere, zuSehen } from './werkzeug.ts';
 
@@ -14,7 +14,7 @@ const LOHNGERAET: Record<string, string> = { boden: 'g5', saat: 's4', duengen: '
 const DAUER = 300000; // ein Lichttag in Millisekunden, unabhängig vom Spieltempo
 /** Dunkelheit 0..1: die meiste Zeit Tag, kurze blaue Stunde. */
 export const nachtBei = (jetzt: number) => { const u = (jetzt % DAUER) / DAUER; return u < 0.74 ? 0 : u < 0.83 ? (u - 0.74) / 0.09 : u < 0.92 ? 1 : (1 - u) / 0.08; };
-export interface Ansicht { auswahl: string | null; ueber: string | null; folge: number; pur: boolean }
+export interface Ansicht { auswahl: string | null; ueber: string | null; folge: number; pur: boolean; schilder?: boolean; frei?: boolean }
 export function maschinenOrt(s: Stand, id: number): [number, number] | null { const m = s.maschinen.find(q => q.id === id); if (!m) return null; const j = s.jobs.find(q => q.m === id || q.g === id); if (j) return j.typ === 'aus' && j.phase === 'arbeit' ? null : [j.x, j.y]; return K.fahrbar(m) ? K.platz(s, m) : [20, 19]; }
 
 export function zeichne(ctx: CanvasRenderingContext2D, s: Stand, jetzt: number, an: Ansicht) {
@@ -27,6 +27,10 @@ export function zeichne(ctx: CanvasRenderingContext2D, s: Stand, jetzt: number, 
   for (let y = 0; y < H; y++) for (let x = 0; x < B; x++) {
     const [a, b] = iso(x, y); if (!zuSehen(a, b + 16)) continue; const i = ix(x, y), t = k.T[i];
     if (t === FELD) feldKachel(s, k, K.feld(s, k.feldAn[i]!), x, y, objekte); else kachel(s, k, x, y, t, a, b, duerr);
+  }
+  if (!an.pur) for (const f of k.felder) { // eigene Felder sind immer umrandet: am Boden und, sobald der Bestand steht, auch an dessen Oberkante
+    const z = K.feld(s, f.id); if (!z.besitz) continue; umrande(f.r, 0); const h = z.stufe === 'reif' || z.stufe === 'wachsen' ? bestandsHoehe(z.frucht, K.wuchs(s, z)) : 0, schneidet = z.erledigt > 0 && (z.offen === 'ernte' || z.offen === 'mahd');
+    if (h >= 3 && !schneidet) objekte.push([f.r[0] + f.r[1] + f.r[2] + f.r[3] - 0.4, () => umrande(f.r, h)]);
   }
   for (const id of new Set([an.ueber, an.auswahl])) { const f = id && k.feld[id]; if (!f) continue; const [x, y, b, h] = f.r, fest = id === an.auswahl; c.setLineDash(fest ? [] : [6, 5]); c.lineJoin = 'round'; linie(fest ? '#fff7d6' : 'rgba(255,255,255,.75)', fest ? 4 : 2, ...iso(x, y), ...iso(x + b, y), ...iso(x + b, y + h), ...iso(x, y + h), ...iso(x, y), ...iso(x + b, y)); c.setLineDash([]); }
   for (const t of baeume(k)) { const [a, b] = iso(t.x, t.y); if (zuSehen(a, b)) objekte.push([t.x + t.y, () => baum(t, P, duerr)]); }
@@ -73,11 +77,25 @@ function stimmung(s: Stand, d: number, jetzt: number) {
   }
   c.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (w / 2 - sicht.x * zoom), dpr * (h / 2 - sicht.y * zoom));
 }
+function umrande([x0, y0, b, h]: [number, number, number, number], z: number) {
+  const e = z ? 0 : 0.05, x = x0 - e, y = y0 - e, u = x0 + b + e, v = y0 + h + e, d = Math.max(1, 0.8 / sicht.zoom), p = [...iso(x, y, z), ...iso(u, y, z), ...iso(u, v, z), ...iso(x, v, z), ...iso(x, y, z), ...iso(u, y, z)];
+  bild.c.lineJoin = 'round'; linie('rgba(31,59,44,.55)', 5.5 * d, ...p); linie('#ffe27a', 2.8 * d, ...p);
+}
+const SCHRIFT = '"Trebuchet MS","Segoe UI",sans-serif', BALKEN = { arbeit: '#f0932b', wartet: '#ffd24d', waechst: '#7cc35a', ruht: '#7cc35a' };
+/** Schilder in fester Bildschirmgröße: eigene Felder zeigen Frucht, Stand und Balken; weit weg nur Frucht und Balken. */
 function schilder(s: Stand, k: Karte, an: Ansicht) {
-  const c = bild.c;
+  const c = bild.c, nah = sicht.zoom >= 0.8;
   for (const f of k.felder) {
-    const z = K.feld(s, f.id), [a, b] = iso(f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2, 34), wartet = z.besitz && z.offen && !s.jobs.some(j => j.feld === f.id && j.typ === 'feld') && s.t - z.seit > 4, gross = f.id === an.ueber || f.id === an.auswahl, text = !z.besitz ? (gross ? `${f.n} · ${K.ha(s, z)} ha zu haben` : s.geld > K.abstand(s, z) ? '+' : '') : wartet ? f.n + ' wartet' : gross ? f.n : ''; if (!text) continue;
-    const q = Math.max(0.75, 1 / sicht.zoom); c.save(); c.translate(a, b); c.scale(q, q); c.font = '600 13px "Trebuchet MS","Segoe UI",sans-serif'; const w = c.measureText(text).width / 2 + 9; c.fillStyle = !z.besitz ? 'rgba(255,255,255,.9)' : wartet ? '#ffd24d' : '#1f3b2c'; c.beginPath(); c.roundRect(-w, -12, w * 2, 23, 6); c.fill(); c.beginPath(); c.moveTo(-5, 10); c.lineTo(5, 10); c.lineTo(0, 17); c.fill(); c.fillStyle = z.besitz && !wartet ? '#fff' : '#1c2a20'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 0, 0.5); c.restore();
+    const z = K.feld(s, f.id), gross = f.id === an.ueber || f.id === an.auswahl; if (z.besitz && an.schilder === false && !gross) continue; if (!z.besitz && !gross && (!an.frei || s.geld <= K.abstand(s, z))) continue;
+    const [a, b] = iso(f.r[0] + f.r[2] / 2, f.r[1] + f.r[3] / 2, 26), q = Math.max(0.8, 1 / sicht.zoom); if (!zuSehen(a, b, 160)) continue;
+    c.save(); c.translate(a, b); c.scale(q, q); c.textAlign = 'center'; c.textBaseline = 'middle';
+    const tafel = (w: number, h: number, farbe: string) => { c.fillStyle = farbe; c.beginPath(); c.roundRect(-w / 2, -h, w, h, 6); c.fill(); c.beginPath(); c.moveTo(-5, -1); c.lineTo(5, -1); c.lineTo(0, 7); c.fill(); };
+    if (!z.besitz) { const t = gross ? `${f.n} · ${K.ha(s, z)} ha zu haben` : '+'; c.font = `600 13px ${SCHRIFT}`; tafel(c.measureText(t).width + 16, 21, 'rgba(255,255,255,.88)'); c.fillStyle = '#1c2a20'; c.fillText(t, 0, -10); c.restore(); continue; }
+    const st = K.kurzstatus(s, z), lang = nah || gross, titel = gross ? f.n : st.frucht, zeile = gross ? `${st.frucht}: ${st.text}` : st.text;
+    c.font = `700 13px ${SCHRIFT}`; let w = c.measureText(titel).width; if (lang) { c.font = `12px ${SCHRIFT}`; w = Math.max(w, c.measureText(zeile).width); } w = Math.max(lang ? 84 : 52, w + 16); const h = lang ? 43 : 27;
+    tafel(w, h, 'rgba(31,59,44,.93)'); if (st.art === 'wartet') { c.fillStyle = BALKEN.wartet; c.beginPath(); c.arc(w / 2 - 3, -h + 3, 5, 0, 7); c.fill(); }
+    c.fillStyle = '#fff'; c.font = `700 13px ${SCHRIFT}`; c.fillText(titel, 0, -h + 11); if (lang) { c.fillStyle = st.art === 'wartet' ? '#ffe08a' : '#d3e2d7'; c.font = `12px ${SCHRIFT}`; c.fillText(zeile, 0, -h + 26); }
+    c.fillStyle = 'rgba(255,255,255,.24)'; c.beginPath(); c.roundRect(-w / 2 + 7, -8.5, w - 14, 4.5, 2.2); c.fill(); if (st.anteil > 0.01) { c.fillStyle = BALKEN[st.art]; c.beginPath(); c.roundRect(-w / 2 + 7, -8.5, Math.max(4, (w - 14) * Math.min(1, st.anteil)), 4.5, 2.2); c.fill(); }
+    c.restore();
   }
 }
-

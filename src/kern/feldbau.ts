@@ -1,7 +1,7 @@
 // Fruchtfolge, Wachstum, Ertrag und die Frage, welche Arbeit ein Feld gerade braucht.
-import { BIO, FRUECHTE, KARTEN, SPIEL } from '../daten/spiel.ts';
+import { ARBEIT, BIO, FRUECHTE, KARTEN, MONATE, SPIEL } from '../daten/spiel.ts';
 import type { ArbeitId, Feld, FruchtId, Stand } from '../typen.ts';
-import { feld, frucht, ha, istBio, jahrTag, klemm, winterruhe, zwischen } from './basis.ts';
+import { feld, frucht, ha, istBio, jahrTag, klemm, winterruhe, zahl, zwischen } from './basis.ts';
 import { hat } from './maschinen.ts';
 
 export const wartezeit = (k: FruchtId, t: number) => { const c = FRUECHTE[k], d = jahrTag(t); return d >= c.a && d <= c.b - 4 ? 0 : jahrTag(c.a - d); };
@@ -79,3 +79,18 @@ export function fremd(s: Stand, f: Feld): { frucht: FruchtId; g: number; stufe: 
   return { frucht: 'weizen', g: 0, stufe: f.fremdBoden > s.t - 120 && f.fremdBoden >= f.fremdAb ? 'erde' : 'stoppel' };
 }
 export const erntemenge = (s: Stand, f: Feld) => ha(s, f) * frucht(f).ertrag * ertragFaktor(s, f);
+
+const TUT: Record<ArbeitId, string> = { stroh: 'Stroh wird gepresst', boden: 'Boden wird bearbeitet', saat: 'wird gesät', walzen: 'wird gewalzt', duengen: 'wird gedüngt', pflege: 'wird gepflegt', mahd: 'wird gemäht', ernte: 'wird gedroschen' };
+const WARTET: Record<ArbeitId, string> = { stroh: 'Stroh liegt bereit', boden: 'wartet auf Bearbeitung', saat: 'wartet auf Aussaat', walzen: 'wartet auf die Walze', duengen: 'wartet auf Dünger', pflege: 'wartet auf Pflege', mahd: 'wartet auf den Schnitt', ernte: 'reif, wartet auf Ernte' };
+const monatVon = (t: number) => MONATE[Math.floor(jahrTag(t) / 30)];
+export interface Kurzstatus { frucht: string; text: string; anteil: number; art: 'arbeit' | 'wartet' | 'waechst' | 'ruht' }
+/** Das Wichtigste zu einem eigenen Feld in zwei kurzen Zeilen, für das Schild auf der Karte. */
+export function kurzstatus(s: Stand, f: Feld): Kurzstatus {
+  const j = s.jobs.find(x => x.typ === 'feld' && x.feld === f.id), c = frucht(f), g = wuchs(s, f), n = f.erledigt / ha(s, f);
+  if (j) { const a = j.art as ArbeitId; return { frucht: c.kurz, anteil: n, art: 'arbeit', text: j.steht ? (s.regen && ARBEIT[a].trocken ? 'Pause bei Regen' : 'kurze Pause') : j.phase === 'hin' && !n ? 'Maschine kommt' : a === 'ernte' && c.frisch ? 'wird gerodet' : TUT[a] }; }
+  if (f.offen && s.t - f.seit > 4) return { frucht: c.kurz, anteil: n || g, art: 'wartet', text: s.regen && ARBEIT[f.offen].trocken ? 'wartet auf trockenes Wetter' : WARTET[f.offen] };
+  if (f.stufe === 'reif') return { frucht: c.kurz, anteil: 1, art: 'waechst', text: 'reif' };
+  if (f.stufe === 'wachsen') return { frucht: c.kurz, anteil: g, art: 'waechst', text: f.frucht === 'klee' ? `Schnitt im ${monatVon(f.schnitt)}` : `Ernte im ${monatVon(f.reif)}` };
+  if (f.stufe === 'stoppel' && f.letzte && s.t - f.abgeerntet < 14) return { frucht: FRUECHTE[f.letzte.frucht].kurz, anteil: 0, art: 'ruht', text: `${zahl(f.letzte.t)} t geerntet` };
+  return { frucht: c.kurz, anteil: 0, art: 'ruht', text: wartezeit(f.frucht, s.t) ? `Aussaat ab ${MONATE[Math.floor(c.a / 30)]}` : 'wird bald gesät' };
+}
