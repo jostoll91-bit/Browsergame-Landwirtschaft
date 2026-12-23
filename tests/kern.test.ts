@@ -6,7 +6,7 @@ import { FELD, HOFPLATZ, WEIDE_R, ix, karte, TOR, weg, WALD, WASSER, RAND } from
 import * as K from '../src/kern/index.ts';
 import type { Art, FruchtId, KartenId, Stand } from '../src/typen.ts';
 
-const ALLE = Object.keys(KARTEN) as KartenId[], neu = (saatgut = 1, o = {}) => K.neuesSpiel({ saatgut, ...o });
+const ALLE = Object.keys(KARTEN) as KartenId[], neu = (saatgut = 1, o = {}) => { const s = K.neuesSpiel({ saatgut, ...o }); s.stufe = 8; return s; }, frisch = (saatgut = 1, o = {}) => K.neuesSpiel({ saatgut, ...o });
 const gesund = (s: Stand) => { for (const v of [s.geld, s.kredit, ...Object.values(s.lager), ...s.felder.map(f => f.boden), ...s.maschinen.map(m => m.zustand)]) assert.ok(Number.isFinite(v)); };
 
 for (const id of ALLE) test(`Karte ${id}: Felder überschneiden sich nicht, liegen frei und sind trocken erreichbar`, () => {
@@ -24,8 +24,8 @@ for (const id of ALLE) test(`Karte ${id}: Felder überschneiden sich nicht, lieg
 });
 test('gleicher Zufallswert ergibt den gleichen Verlauf', () => { const a = neu(7), b = neu(7); K.vergehe(a, 500); K.vergehe(b, 500); assert.equal(JSON.stringify(a), JSON.stringify(b)); });
 test('H1: ohne jeden Eingriff läuft der Hof zehn Jahre, auf jeder Karte und in jedem Szenario', () => {
-  for (const karte of ALLE) for (const n of [1, 2]) { const s = neu(n, { karte }); K.vergehe(s, 3600); gesund(s); assert.ok(s.kredit < 60000, `${karte} Kredit ${s.kredit}`); assert.ok(s.geld > 0); assert.equal(s.zaehler.stundung || 0, 0, karte); assert.ok(s.ereignis, 'Ereignis wartet geduldig'); }
-  for (const q of K.SZENARIEN) { const s = neu(3, { szenario: q.id, karte: q.karte }); K.vergehe(s, 3600); gesund(s); assert.ok(s.geld > SPIEL.dispo, q.id); assert.ok((s.zaehler.stundung || 0) < 6, q.id + ' Stundungen ' + s.zaehler.stundung); }
+  for (const karte of ALLE) for (const n of [1, 2]) { const s = frisch(n, { karte }); K.vergehe(s, 3600); gesund(s); assert.ok(s.kredit < 60000, `${karte} Kredit ${s.kredit}`); assert.ok(s.geld > 0); assert.equal(s.zaehler.stundung || 0, 0, karte);  }
+  for (const q of K.SZENARIEN) { const s = frisch(3, { szenario: q.id, karte: q.karte }); K.vergehe(s, 3600); gesund(s); assert.ok(s.geld > SPIEL.dispo, q.id); assert.ok((s.zaehler.stundung || 0) < 6, q.id + ' Stundungen ' + s.zaehler.stundung); }
 });
 test('jede Frucht wird immer wieder geerntet, kein Feld hängt fest', () => {
   for (const k of Object.keys(FRUECHTE) as FruchtId[]) {
@@ -33,7 +33,7 @@ test('jede Frucht wird immer wieder geerntet, kein Feld hängt fest', () => {
   }
 });
 test('größeres Gerät braucht einen starken Traktor', () => {
-  const s = neu(); s.geld = 1e6; s.lohn.rest = false; s.lohnarbeit = false; s.maschinen = s.maschinen.filter(m => K.typ(m).art !== 'grubber');
+  const s = neu(); s.geld = 1e6; s.lohn.rest = false; s.lohnarbeit = false; s.maschinen = s.maschinen.filter(m => K.typ(m).art !== 'boden');
   K.kaufe(s, 'g7', 'neu'); K.vergehe(s, 360); assert.ok(s.stau.ps > 5); assert.ok(!s.jobs.some(j => j.art === 'boden')); K.kaufe(s, 't220', 'neu'); K.vergehe(s, 60); assert.ok(K.eigene(s).some(f => f.stufe !== 'stoppel'));
 });
 test('Kaufen und gleich wieder verkaufen bringt nie Gewinn', () => {
@@ -51,14 +51,14 @@ test('bei Regen wird nicht gedroschen, Gespanne bleiben stehen und machen danach
   s.regen = 1; s.wetterBis = s.t + 30; const f = s.felder.find(x => x.besitz && x.stufe === 'reif' && x.erledigt > 0.5)!, stand = f.erledigt; K.vergehe(s, 5); assert.equal(f.erledigt, stand); assert.ok(ARBEIT.ernte.trocken); s.regen = 0; K.vergehe(s, 1); assert.notEqual(f.erledigt, stand);
 });
 test('Anhänger beschleunigt die eigene Ernte', () => {
-  const lauf = (mit: boolean) => { const s = neu(6); s.geld = 1e6; s.lohnarbeit = false; K.stelleEin(s); K.stelleEin(s); K.kaufe(s, 'e4', 'neu'); if (mit) K.kaufe(s, 'a8', 'neu'); let tage = 0, ab = false; for (let i = 0; i < 1000; i++) { K.vergehe(s, 0.25); if (s.jobs.some(j => j.typ === 'feld' && j.art === 'ernte' && j.phase === 'arbeit' && !j.steht)) tage++; ab ||= s.jobs.some(j => j.typ === 'abfuhr'); } assert.equal(ab, mit); return tage; }; assert.ok(lauf(true) < lauf(false));
+  const lauf = (mit: boolean) => { const s = neu(6); s.geld = 1e6; s.lohnarbeit = false; K.stelleEin(s); K.stelleEin(s); K.kaufe(s, 'e4', 'neu'); if (mit) K.kaufe(s, 'c8', 'neu'); let tage = 0, ab = false; for (let i = 0; i < 1000; i++) { K.vergehe(s, 0.25); if (s.jobs.some(j => j.typ === 'feld' && j.art === 'ernte' && j.phase === 'arbeit' && !j.steht)) tage++; ab ||= s.jobs.some(j => j.typ === 'abfuhr'); } assert.equal(ab, mit); return tage; }; assert.ok(lauf(true) < lauf(false));
 });
 test('Lohnarbeit und Nebenarbeit bringen Geld und lassen sich abschalten', () => {
   const s = neu(3); s.geld = 5e5; K.kaufe(s, 'e7', 'neu'); K.stelleEin(s); K.vergehe(s, 720); assert.ok(s.zaehler.lohnarbeit > 1000); assert.ok(s.zaehler.neben >= 3); assert.ok(s.maschinen.some(m => m.verdient > 0));
   const q = neu(3); q.lohnarbeit = q.nebenarbeit = false; K.vergehe(q, 720); assert.ok(!q.zaehler.lohnarbeit && !q.zaehler.neben);
 });
 test('Bio: Umstellung dauert zwei Jahre, kein Dünger, bessere Preise', () => {
-  const s = neu(3); s.geld = 3e5; K.setzeBio(s, true); K.kaufe(s, 'k6', 'neu'); const p = K.preis(s, 'weizen'); K.vergehe(s, BIO.jahre * 360 + 31); assert.equal(s.bio.status, 'ja'); assert.ok(!s.jahre[0].aus['Dünger']); s.jahrArt = 'normal'; s.markt.weizen = 1; assert.ok(K.preis(s, 'weizen') > FRUECHTE.weizen.preis * 0.8 * BIO.preis); void p;
+  const s = neu(3); s.geld = 3e5; K.setzeBio(s, true); const p = K.preis(s, 'weizen'); K.vergehe(s, BIO.jahre * 360 + 31); assert.equal(s.bio.status, 'ja'); assert.ok(!s.jahre[0].aus['Dünger']); s.jahrArt = 'normal'; s.markt.weizen = 1; assert.ok(K.preis(s, 'weizen') > FRUECHTE.weizen.preis * 0.8 * BIO.preis); void p;
 });
 test('Milch, Hofladen und Biogas verbrauchen Vorräte und buchen Einnahmen', () => {
   const s = neu(3); s.geld = 2e6; K.baue(s, 'stall'); K.baue(s, 'laden'); K.baue(s, 'biogas'); assert.ok(K.setzeWare(s, 0, 'mehl') || s.sortiment[0] === 'mehl'); s.lager.klee = 200; s.lager.weizen = 50; s.lager.mais = 100; K.vergehe(s, 62); assert.ok(s.lager.klee < 200 && s.lager.weizen < 50 && s.lager.mais < 100); assert.ok(s.bilanz.ein.Milch > 0 && s.bilanz.ein.Hofladen > 0 && s.bilanz.ein.Biogasstrom > 0);
@@ -70,10 +70,10 @@ test('Verträge haben keine Frist und werden beim Verkauf zuerst bedient', () =>
 test('Verkaufsregel wartet auf den Preis', () => { const s = neu(3); s.gebaeude.lager = 3; s.verkauf = 'regel'; s.lager.weizen = 100; s.regeln.preis.weizen = 9999; K.vergehe(s, 28); assert.equal(s.lager.weizen, 100); s.regeln.preis.weizen = 1; K.vergehe(s, 31); assert.equal(s.lager.weizen, 0); });
 test('Ereignisse: jede Antwort funktioniert und nichts läuft ab', () => { for (const e of K.EREIGNISSE) e.a.forEach((_, i) => { const s = neu(i + 1); s.ereignis = e.id; K.vergehe(s, 400); assert.equal(s.ereignis, e.id); assert.ok(K.antworte(s, i)); assert.equal(s.ereignis, null); gesund(s); }); });
 test('Leute lernen dazu und arbeiten schneller', () => { const s = neu(3), e = s.leute[0].erf; K.vergehe(s, 720); assert.ok(s.leute[0].erf > e); assert.ok(K.personFaktor({ ...s.leute[0], erf: 1 }, 'x') > K.personFaktor({ ...s.leute[0], erf: 0 }, 'x')); assert.equal(K.entlasse(s, s.leute[0].id), false); });
-test('Verwalter handelt nur mit Erlaubnis und unter seinem Limit', () => { const s = neu(3); K.vergehe(s, 1080); assert.equal(s.zaehler.gekauft || 0, 0); s.regeln.verwalter = true; s.regeln.limit = 9000; K.vergehe(s, 720); assert.ok((s.zaehler.gekauft || 0) > 0); assert.ok(s.geld > 0); });
+test('Verwalter handelt nur mit Erlaubnis und unter seinem Limit', () => { const s = neu(3); K.vergehe(s, 1080); assert.equal(s.zaehler.gekauft || 0, 0); s.regeln.verwalter = true; s.regeln.limit = 40000; K.vergehe(s, 720); assert.ok((s.zaehler.gekauft || 0) > 0); assert.ok(s.geld > 0); });
 test('Hofübergabe nimmt Vorteil und Chronik mit und beginnt neu', () => {
   const s = neu(3); s.kredit = 0; s.t = 3700; s.beginn = 0; for (const f of s.felder) f.besitz = 'kauf'; assert.ok(K.kannUebergeben(s)); s.chronik.push({ t: 1, text: 'x', gen: 1 }); const n = K.uebergib(s, 'kapital', 'marsch'); assert.equal(n.gen, 2); assert.equal(n.karte, 'marsch'); assert.equal(n.geld, SPIEL.start.geld + 60000); assert.ok(n.t >= s.t); assert.ok(n.chronik.some(c => c.text === 'x')); assert.ok(!K.kannUebergeben(n)); K.vergehe(n, 1100); gesund(n); assert.ok(n.zaehler.ernte > 3);
-  const h = K.uebergib(s, 'halle', 'bergland'); assert.equal(h.maschinen.length, 9); K.vergehe(h, 400); gesund(h);
+  const h = K.uebergib(s, 'halle', 'bergland'); assert.equal(h.maschinen.length, 8); K.vergehe(h, 400); gesund(h);
 });
 test('leeres Konto beendet nichts, die Bank stundet', () => { const s = neu(); s.geld = -30000; const k = s.kredit; K.vergehe(s, 31); assert.ok(s.kredit > k && s.geld > SPIEL.dispo); });
 test('Nachholen nach der Pause ist auf ein Jahr begrenzt', () => { const s = neu(), t = s.t, r = K.nachholen(s, 86400 * 30)!; assert.equal(r.tage, 360); assert.ok(Math.abs(s.t - t - 360) < 0.01); assert.equal(K.nachholen(s, 2), null); });
@@ -81,9 +81,9 @@ test('Spielstand übersteht Speichern und Laden; Fremdes wird verworfen', () => 
 test('ein Stand aus dem Prototyp lädt weiter', async () => {
   const { readFileSync } = await import('node:fs'); const alt = JSON.parse(readFileSync(new URL('./prototyp-stand.json', import.meta.url), 'utf8')); const s = K.lade(alt)!; assert.ok(s); assert.equal(s.geld, alt.geld); assert.equal(K.flaeche(s), alt.felder.filter((f: any) => f.besitz).reduce((n: number, f: any) => n + karte('boerde').spur[f.id].length, 0)); assert.equal(s.leute.length, alt.leute); K.vergehe(s, 720); gesund(s); assert.ok(s.zaehler.ernte > 3);
 });
-test('jede Maschinenart hat eine Aufgabe und jeder Traktor im Handel zieht etwas', () => { const arten = new Set(Object.values(MASCHINEN).map(m => m.art)); assert.equal(arten.size, 15); for (const m of Object.values(MASCHINEN)) if (!FAHRBAR.includes(m.art as Art)) assert.ok(Object.values(MASCHINEN).some(t => t.art === 'traktor' && t.ps >= m.ps), m.n); });
+test('jede Maschinenart hat eine Aufgabe und jeder Traktor im Handel zieht etwas', () => { const arten = new Set(Object.values(MASCHINEN).map(m => m.art)); assert.equal(arten.size, 7); assert.ok(Object.keys(MASCHINEN).length <= 28); for (const m of Object.values(MASCHINEN)) if (!FAHRBAR.includes(m.art as Art)) assert.ok(Object.values(MASCHINEN).some(t => t.art === 'traktor' && t.ps >= m.ps), m.n); });
 test('der Rat ist immer brauchbar: ausführbar oder ohne Knopf, und nie Sparen bei vollem Konto', () => {
-  for (const karte of ALLE) { const s = neu(9, { karte }); for (let i = 0; i < 120; i++) { K.vergehe(s, 30); const v = K.vorschlag(s), g = s.geld; assert.ok(v.titel && v.text); if (v.tu) { assert.ok(v.kosten <= s.geld, v.titel); assert.ok(v.tu(), v.titel + ' ' + v.text); assert.ok(s.geld <= g + 100000); } s.geld = Math.max(s.geld, i > 60 ? 2e6 : 0); if (s.geld >= 2e6) assert.ok(!K.vorschlag(s).text.includes('Sparen'), v.text); } gesund(s); }
+  for (const karte of ALLE) { const s = neu(9, { karte }); for (let i = 0; i < 120; i++) { K.vergehe(s, 30); const v = K.vorschlag(s), g = s.geld; if (!v) continue; assert.ok(v.titel && v.warum && v.nutzen && v.warten && v.was?.n, v.id); if (v.kosten) assert.ok(v.was!.n.length > 3); if (v.tu) { assert.ok(v.kosten <= s.geld, v.titel); assert.ok(v.tu(), v.titel); assert.ok(s.geld <= g + 100000); } s.geld = Math.max(s.geld, i > 60 ? 2e6 : 0); if (s.geld >= 2e6) assert.ok(!/fehlen noch|knapp/.test(K.vorschlag(s)?.nutzen || ''), v.id); } gesund(s); }
 });
 test('20 Hofjahre bringen regelmäßig Neues (H4)', async () => {
   const { spiele, STILE } = await import('../sim/bot.ts'); const { s, verlauf } = spiele(11, STILE[2], 20); let still = 0, laengste = 0, vor = ''; for (const v of verlauf) { const jetzt = [v.ha, v.masch, v.ziele, v.leute].join(); still = jetzt === vor ? still + 1 : 0; laengste = Math.max(laengste, still); vor = jetzt; } assert.ok(laengste <= 4, `${laengste} Jahre ohne Neues`); assert.ok(Object.keys(s.ziele).length >= 15);
@@ -92,4 +92,23 @@ test('das Feldschild sagt in jeder Lage etwas Kurzes und Passendes', () => {
   const s = neu(8), arten = new Set<string>(); K.setzeFolge(s, 'garten', ['klee', 'kartoffel']);
   for (let i = 0; i < 1440; i++) { K.vergehe(s, 1); for (const f of K.eigene(s)) { const k = K.kurzstatus(s, f); assert.ok(k.frucht && k.text && k.text.length <= 28, k.text); assert.ok(k.anteil >= 0 && k.anteil <= 1.0001, `${k.text} ${k.anteil}`); assert.ok(!/undefined|NaN/.test(k.text)); arten.add(k.art); if (s.jobs.some(j => j.typ === 'feld' && j.feld === f.id)) assert.equal(k.art, 'arbeit'); } }
   assert.equal(arten.size, 4);
+});
+test('Hofstufen: frisch gibt es nur Felder und wenige Maschinen, Neues kommt einzeln und mit Abstand', () => {
+  const s = frisch(5); assert.equal(s.stufe, 1); for (const k of ['pacht', 'drescher', 'leute', 'buero', 'bio'] as const) assert.ok(!K.frei(s, k)); assert.ok(!K.fruchtFrei(s, 'kartoffel') && K.fruchtFrei(s, 'weizen')); assert.ok(Object.keys(MASCHINEN).filter(t => K.modellFrei(s, t)).length <= 12);
+  s.zaehler.ernte = 1; s.zaehler.neuland = 1; K.pruefeStufe(s); assert.equal(s.stufe, 2, 'nie zwei Stufen auf einmal'); assert.ok(s.stufeNeu); s.t += SPIEL.stufenAbstand + 1; K.pruefeStufe(s); assert.equal(s.stufe, 3);
+  for (let i = 1; i < K.STUFEN.length; i++) assert.ok(K.STUFEN[i].neu.length > 40 && K.STUFEN[i - 1].ziel);
+});
+test('Hofstufen sind durch normales Spielen erreichbar', async () => { const { spiele, STILE } = await import('../sim/bot.ts'); for (const karte of ALLE) { const { verlauf } = spiele(12, STILE[2], 16, { karte }); assert.equal(verlauf.at(-1)!.stufe, 8, karte); assert.ok(verlauf[5].stufe >= 4, `${karte}: Jahr 6 Stufe ${verlauf[5].stufe}`); } });
+test('ein Stand aus Fassung 2 wird übernommen: Maschinen zusammengefasst, nichts Genutztes gesperrt', async () => {
+  const { readFileSync } = await import('node:fs'), alt = JSON.parse(readFileSync(new URL('./stand-fassung2.json', import.meta.url), 'utf8')), s = K.lade(structuredClone(alt))!; assert.ok(s); assert.equal(s.v, K.VERSION); assert.ok(s.maschinen.every(m => MASCHINEN[m.typ])); assert.ok(s.geld >= alt.geld);
+  assert.equal(s.maschinen.filter(m => K.fahrbar(m)).length, alt.maschinen.filter((m: any) => /^[tre]\d/.test(m.typ)).length, 'Traktoren und Erntemaschinen bleiben alle'); assert.ok(s.maschinen.some(m => m.name === 'Trude')); for (const k in s.gebaeude) if ((s.gebaeude as any)[k]) assert.ok(K.bauFrei(s, k as any), k);
+  assert.ok(!s.stufeNeu); K.vergehe(s, 720); gesund(s); assert.ok(s.zaehler.ernte > (alt.zaehler.ernte || 0)); assert.deepEqual(K.lade(JSON.parse(JSON.stringify(s)))!.maschinen.length, s.maschinen.length);
+});
+test('Ereignisse zeigen ihre Wirkung vorher und nachher gleich an', () => {
+  for (const e of K.EREIGNISSE) e.a.forEach((a, i) => { const s = neu(i + 3); s.ereignis = e.id; s.geld = 50000; const g = s.geld, vor = K.vorschau(s, i); assert.equal(s.geld, g); assert.equal(s.ereignis, e.id); const r = K.antworte(s, i)!; assert.ok(r.folge, e.id); if (!a.zufall) assert.deepEqual(r.wirkung, vor, e.id); if (a.geld) assert.ok(r.wirkung.some(w => w.text.includes('€'))); });
+  const s = neu(1); s.ruf = 0; const teuer = K.abstand(s, s.felder.find(f => !f.besitz)!); s.ruf = 100; assert.ok(K.abstand(s, s.felder.find(f => !f.besitz)!) < teuer * 0.8, 'Ruf macht Land günstiger');
+});
+test('ein wartendes Feld erklärt sich, und „So lassen“ gilt ein Jahr', () => {
+  const s = neu(3); s.lohn.rest = false; s.maschinen = s.maschinen.filter(m => K.typ(m).art !== 'pflege'); let w = null; for (let i = 0; i < 90 && !w; i++) { K.vergehe(s, 1); for (const f of K.eigene(s)) if (f.offen === 'duengen' || f.offen === 'pflege') w = K.warum(s, f); } assert.ok(w); assert.match(w!.grund, /kein eigenes Gerät/); assert.match(w!.folge, /%/); assert.ok(w!.dann);
+  s.geld = 3e5; const v = K.vorschlag(s)!; assert.ok(v); K.legeWeg(s, v.id); assert.notEqual(K.vorschlag(s)?.id, v.id); s.t += 361; assert.ok(!(s.stumm[v.id] > s.t));
 });

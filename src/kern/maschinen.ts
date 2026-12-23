@@ -4,6 +4,7 @@ import { SPIEL } from '../daten/spiel.ts';
 import { HOFPLATZ } from '../karte.ts';
 import type { Angebot, Art, Eigenheit, Kaufart, Maschine, Modell, Stand } from '../typen.ts';
 import { buche, euro, jahr, klemm, melde, waehle, zaehle, zufall } from './basis.ts';
+import { frei, modellFrei } from './stufen.ts';
 import { pruefeZiele } from './ziele.ts';
 
 export const typ = (m: { typ: string }): Modell => MASCHINEN[m.typ];
@@ -47,7 +48,7 @@ export function wert(s: Stand, m: Pick<Maschine, 'typ' | 'zustand' | 'bj' | 'eig
 export const inArbeit = (s: Stand, m: Maschine) => s.jobs.some(j => j.typ !== 'heim' && (j.m === m.id || j.g === m.id));
 /** Geteilte Maschinen stehen jede dritte Zeitspanne beim Nachbarn. */
 export const beimNachbarn = (s: Stand, m: Maschine) => m.art === 'geteilt' && Math.floor((s.t + m.id * 13) / 24) % 3 === 0;
-export const frei = (s: Stand, m: Maschine) => m.kaputt <= s.t && !inArbeit(s, m) && !beimNachbarn(s, m);
+export const verfuegbar = (s: Stand, m: Maschine) => m.kaputt <= s.t && !inArbeit(s, m) && !beimNachbarn(s, m);
 export function verkaufeMaschine(s: Stand, id: number) {
   const m = s.maschinen.find(x => x.id === id); if (!m || inArbeit(s, m)) return false;
   s.jobs = s.jobs.filter(j => j.m !== id); buche(s, 'Maschinenverkauf', wert(s, m)); s.maschinen = s.maschinen.filter(x => x !== m);
@@ -63,7 +64,7 @@ export function ueberhole(s: Stand, id: number) {
 
 // ---------------- Gebrauchtmarkt ----------------
 export function neuesAngebot(s: Stand, zwang?: string): Angebot {
-  const alle = Object.keys(MASCHINEN), arten: Art[] = ['traktor', 'traktor', 'traktor', 'grubber', 'saat', 'drescher', 'drescher', 'pflug', 'streuer', 'spritze', 'maeher', 'presse', 'anhaenger', 'walze', 'lader', 'roder', 'leger', 'striegel'];
+  const alle = Object.keys(MASCHINEN).filter(t => modellFrei(s, t)), arten: Art[] = (['traktor', 'traktor', 'traktor', 'boden', 'saat', 'pflege', 'drescher', 'drescher', 'wagen', 'roder'] as Art[]).filter(a => alle.some(t => MASCHINEN[t].art === a));
   const art = waehle(s, arten), gibt = s.gebraucht.map(g => g.typ), l = alle.filter(t => MASCHINEN[t].art === art && !gibt.includes(t)), t = zwang || waehle(s, l.length ? l : alle), d = MASCHINEN[t];
   const alter = d.nurAlt ? 22 + Math.floor(zufall(s) * 16) : 3 + Math.floor(zufall(s) * zufall(s) * 18), zustand = Math.round(klemm(92 - alter * 2.2 - zufall(s) * 22, 24, 90));
   const eig: Eigenheit[] = [];
@@ -75,6 +76,9 @@ export function neuesAngebot(s: Stand, zwang?: string): Angebot {
 }
 /** Einmal im Monat: höchstens ein altes Angebot geht, eines kommt. Jedes bleibt mindestens sechs Monate. */
 export function marktMonat(s: Stand) {
+  if (!frei(s, 'gebraucht')) return;
+  // Wer als Nächstes einen Drescher braucht, findet auch gebraucht einen
+  if (frei(s, 'drescher') && !hat(s, 'drescher') && !s.gebraucht.some(a => MASCHINEN[a.typ].art === 'drescher')) s.gebraucht.unshift(neuesAngebot(s, 'e4'));
   const alt = s.gebraucht.filter(a => s.t - a.seit > 180).sort((a, b) => a.seit - b.seit)[0];
   if (alt && s.gebraucht.length >= 7) s.gebraucht = s.gebraucht.filter(a => a !== alt);
   if (s.gebraucht.length < 7) s.gebraucht.push(neuesAngebot(s));

@@ -4,13 +4,14 @@ import { FRUECHTE } from '../daten/spiel.ts';
 import { B, DEICH, DORF, FELD, GRAS, H, HOF, STRASSE, WALD, WASSER, WEG, WEIDE, hash, ix, karte, type Karte } from '../karte.ts';
 import * as K from '../kern/index.ts';
 import type { Stand } from '../typen.ts';
-import { fahrzeug, lackVon } from './fahrzeuge.ts';
+import { fahrzeug, lackVon, type Form } from './fahrzeuge.ts';
 import { bestandsHoehe, feldKachel, type Objekt } from './felder.ts';
 import { baeume, baum, dorf, hof, neben, verkehr, wild, windrad } from './welt.ts';
 import { bild, dunkel, iso, kreis, lichter, linie, misch, PAL, raute, sicht, vieleck, zentriere, zuSehen } from './werkzeug.ts';
 
 const flocken = Array.from({ length: 80 }, (_, i) => [hash(i, 1), hash(i, 2), 0.4 + hash(i, 3)]);
-const LOHNGERAET: Record<string, string> = { boden: 'g5', saat: 's4', duengen: 'd24', pflege: 'f24', mahd: 'm6', stroh: 'b1', walzen: 'w6' };
+const LOHNGERAET: Record<string, string> = { boden: 'g5', saat: 's4', duengen: 'x6', pflege: 'x6', mahd: 'c8', stroh: 'c8' };
+const FORM: Partial<Record<string, Form>> = { duengen: 'streuer', mahd: 'maeher', stroh: 'presse', abfuhr: 'anhaenger' };
 const DAUER = 300000; // ein Lichttag in Millisekunden, unabhängig vom Spieltempo
 /** Dunkelheit 0..1: die meiste Zeit Tag, kurze blaue Stunde. */
 export const nachtBei = (jetzt: number) => { const u = (jetzt % DAUER) / DAUER; return u < 0.74 ? 0 : u < 0.83 ? (u - 0.74) / 0.09 : u < 0.92 ? 1 : (1 - u) / 0.08; };
@@ -42,7 +43,7 @@ export function zeichne(ctx: CanvasRenderingContext2D, s: Stand, jetzt: number, 
     const m = s.maschinen.find(q => q.id === j.m), g = s.maschinen.find(q => q.id === j.g), f = s.felder.find(q => q.id === j.feld), k2 = f ? f.frucht : 'weizen', frisch = FRUECHTE[k2].frisch && j.art === 'ernte';
     const zug = m ? K.typ(m) : MASCHINEN[j.art === 'ernte' ? (frisch ? 'r2' : 'e4') : 't130'], ger = g ? K.typ(g) : !m && j.art !== 'ernte' ? MASCHINEN[LOHNGERAET[j.art]] : null;
     const ladung = j.typ === 'abfuhr' ? j.phase === 'zurueck' ? 1 : j.phase === 'arbeit' ? Math.min(1, j.rest / 5) : 0 : 0;
-    objekte.push([j.x + j.y + 1.02, () => fahrzeug({ x: j.x, y: j.y, rx: j.rx, ry: j.ry, id: j.nr }, { zug, lack: m ? lackVon(m, zug) : '#e08a2c', ger, gerLack: g ? lackVon(g, K.typ(g)) : '#e08a2c', arbeitet: j.phase === 'arbeit' && !j.steht && j.typ !== 'abfuhr', ladung, fracht: frisch ? '#a9825a' : FRUECHTE[k2].farbe })]);
+    objekte.push([j.x + j.y + 1.02, () => fahrzeug({ x: j.x, y: j.y, rx: j.rx, ry: j.ry, id: j.nr }, { zug, lack: m ? lackVon(m, zug) : '#e08a2c', ger, gerLack: g ? lackVon(g, K.typ(g)) : '#e08a2c', form: j.art === 'saat' && k2 === 'kartoffel' ? 'leger' : j.art === 'pflege' ? (K.istBio(s) ? 'striegel' : 'spritze') : FORM[j.art], arbeitet: j.phase === 'arbeit' && !j.steht && j.typ !== 'abfuhr', ladung, fracht: frisch ? '#a9825a' : FRUECHTE[k2].farbe })]);
   }
   objekte.sort((p, q) => p[0] - q[0]); for (const o of objekte) o[1](); for (const h of himmel) h();
   if (!sicht.ruhig && !s.regen) for (let i = 0; i < 4; i++) { const x = ((jetzt / 90 + i * 900) % 3400) - 1700, [, b] = iso(8 + i * 6, 8 + i * 5); kreis('rgba(30,45,60,.035)', x, b, 230, 80); kreis('rgba(30,45,60,.03)', x + 130, b + 26, 190, 66); }

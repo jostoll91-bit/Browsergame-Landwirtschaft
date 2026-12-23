@@ -46,7 +46,7 @@ export function feldKachel(s: Stand, karte: Karte, f: Feld, x: number, y: number
   const v = hash(x, y, 2) * 0.1;
   const rillen = (farbe: string, n: number, br = 1) => { for (let q = 0; q < n; q++) { const t = (q + 0.5) / n; if (quer) linie(farbe, br, ...iso(x + t, y), ...iso(x + t, y + 1)); else linie(farbe, br, ...iso(x, y + t), ...iso(x + 1, y + t)); } };
   if (art === 'erde' || art === 'saat') {
-    raute(misch(misch(ERDE, '#4a3020', v + (nass ? 0.12 : 0) + (f.gepfluegt ? 0.12 : 0)), '#eef3f4', winter ? 0.6 : 0), a, b);
+    raute(misch(misch(ERDE, '#4a3020', v + (nass ? 0.12 : 0)), '#eef3f4', winter ? 0.6 : 0), a, b);
     if (sicht.zoom > 0.5) { const damm = art === 'saat' && k === 'kartoffel'; rillen(winter ? 'rgba(90,70,60,.3)' : 'rgba(50,30,18,.38)', art === 'saat' && !damm ? 6 : 4, art === 'saat' && !damm ? 0.9 : damm ? 3 : 1.8); if (art === 'saat') rillen('rgba(215,185,135,.25)', 3, 0.8); }
     return;
   }
@@ -54,7 +54,7 @@ export function feldKachel(s: Stand, karte: Karte, f: Feld, x: number, y: number
     raute(misch(misch(STOPPEL, '#8f7a45', v * 2 + (nass ? 0.12 : 0) + Math.min(0.4, Math.max(0, s.t - f.abgeerntet - 20) / 150)), '#eef3f4', winter ? 0.65 : 0), a, b); if (sicht.zoom > 0.5) rillen('rgba(110,85,35,.35)', 5, 0.9);
     const stroh = !fremdlauf && f.stufe === 'stoppel' && FRUECHTE[f.vor[0] || 'klee'].stroh, frisch = s.t - f.abgeerntet < 30;
     if (stroh && f.stroh && !fertig && sicht.zoom > 0.5) rillen('rgba(236,209,131,.8)', 2, 3.5);
-    if (stroh && frisch && i % 3 === 1 && (f.offen === 'stroh' ? fertig : !f.stroh) && !(f.offen === 'boden' && fertig) && K.hat(s, 'presse')) objekte.push([x + y + 1, () => { const [u, w] = iso(x + 0.5, y + 0.5); boden(u + 3, w + 2, 8, 3.5); kreis('#d9b75c', u + 2, w - 4, 6, 6); kreis('#ecd183', u - 2, w - 4, 5.4, 6); linie('#b8923d', 0.9, u - 5, w - 4, u + 1, w - 4); }]);
+    if (stroh && frisch && i % 3 === 1 && (f.offen === 'stroh' ? fertig : !f.stroh) && !(f.offen === 'boden' && fertig) && K.hat(s, 'wagen')) objekte.push([x + y + 1, () => { const [u, w] = iso(x + 0.5, y + 0.5); boden(u + 3, w + 2, 8, 3.5); kreis('#d9b75c', u + 2, w - 4, 6, 6); kreis('#ecd183', u - 2, w - 4, 5.4, 6); linie('#b8923d', 0.9, u - 5, w - 4, u + 1, w - 4); }]);
     return;
   }
   bestand(x, y, k, g, tag, quer, { winter, nass, fremd: fremdlauf, trocken: s.jahrArt === 'duerre' && tag > 140 && tag < 260 }, objekte);

@@ -1,7 +1,7 @@
 // Gemeinsame Typen des Spiels.
 export type FruchtId = 'weizen' | 'gerste' | 'raps' | 'mais' | 'bohne' | 'klee' | 'ruebe' | 'kartoffel';
-export type Art = 'traktor' | 'grubber' | 'pflug' | 'saat' | 'leger' | 'streuer' | 'spritze' | 'striegel' | 'walze' | 'maeher' | 'presse' | 'anhaenger' | 'lader' | 'drescher' | 'roder';
-export type ArbeitId = 'stroh' | 'boden' | 'saat' | 'walzen' | 'duengen' | 'pflege' | 'mahd' | 'ernte';
+export type Art = 'traktor' | 'boden' | 'saat' | 'pflege' | 'wagen' | 'drescher' | 'roder';
+export type ArbeitId = 'stroh' | 'boden' | 'saat' | 'duengen' | 'pflege' | 'mahd' | 'ernte';
 export type NebenId = 'holz' | 'hecke' | 'heu' | 'wege';
 export type MarkeId = 'brummer' | 'halmer' | 'ostrad' | 'tannhof';
 export type KartenId = 'boerde' | 'marsch' | 'bergland';
@@ -22,7 +22,7 @@ export interface Maschine {
 export interface Angebot { nr: number; typ: string; zustand: number; bj: number; std: number; preis: number; eig: Eigenheit[]; seit: number; text: number }
 export interface Feld {
   id: string; besitz: 'kauf' | 'pacht' | null; boden: number; folge: FruchtId[]; fi: number; stufe: 'stoppel' | 'bereit' | 'wachsen' | 'reif'; frucht: FruchtId;
-  saat: number; reif: number; schnitt: number; letzterSchnitt: number; erledigt: number; summe: number; geduengt: boolean; gepflegt: boolean; gewalzt: boolean; gepfluegt: boolean; stroh: boolean;
+  saat: number; reif: number; schnitt: number; letzterSchnitt: number; erledigt: number; summe: number; geduengt: boolean; gepflegt: boolean; stroh: boolean;
   vor: FruchtId[]; offen: ArbeitId | null; seit: number; zuerst: boolean; abgeerntet: number; verspaetet: number; letzte: { frucht: FruchtId; t: number; ha: number } | null; fremdAb: number; fremdBoden: number;
 }
 export interface Job {
@@ -46,5 +46,5 @@ export interface Stand {
   gebraucht: Angebot[]; angebote: Vertrag[]; vertraege: Vertrag[]; erfuellt: number;
   regen: number; wetterBis: number; jahrgang: number; jahrArt: JahrArt; ereignis: string | null; ereignisAb: number; gehabt: string[];
   bilanz: Bilanz; jahre: Jahr[]; chronik: (Eintrag & { gen: number })[]; ziele: Record<string, number>; stau: Record<string, number>; log: Meldung[]; naechsteVerteilung: number;
-  zaehler: Record<string, number>; medaille: string; vorteile: string[]; besucht: KartenId[];
+  zaehler: Record<string, number>; medaille: string; stufe: number; stufeNeu: boolean; stufeSeit: number; stumm: Record<string, number>; vorteile: string[]; besucht: KartenId[];
 }

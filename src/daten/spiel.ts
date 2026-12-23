@@ -8,14 +8,14 @@ export const SPIEL = {
   zins: 0.035,
   tilgung: 1000,           // je Monat
   haushalt: 1500,          // Privatentnahme je Monat
-  allgemein: 95,           // Versicherung, Strom, Büro: je Hektar und Jahr
+  allgemein: 80,           // Versicherung, Strom, Büro: je Hektar und Jahr
   unterhalt: 0.02,         // Abgaben und Versicherung der Maschinen: Anteil vom Neupreis im Jahr
   lohn: 1900,              // je Angestelltem und Monat
   maxLeute: 10,
   praemie: 250,            // Flächenprämie je Hektar, einmal im Jahr
   diesel: 11,              // je Hektar und Arbeitsgang
   pachtHa: 350,            // je Hektar und Jahr
-  abstandHa: 1500,         // einmaliger Abstand je Hektar bei neuer Pacht
+  abstandHa: 1000,         // einmaliger Abstand je Hektar bei neuer Pacht
   kaufHa: 8500,            // je Hektar
   fahrTempo: 7,            // Kacheln pro Tag auf dem Weg
   dispo: -20000,           // darunter stundet die Bank automatisch
@@ -24,7 +24,9 @@ export const SPIEL = {
   kulanz: 14,              // Tage nach der Reife ohne Verlust
   verlustTag: 0.008,
   erholung: 0.14,          // Anteil, um den sich müder Boden (unter 60) je Winter erholt
-  ohneDuenger: 0.82, ohnePflege: 0.93, gewalzt: 1.03, gepfluegt: 1.05, strohHa: 140,
+  ohneDuenger: 0.82, ohnePflege: 0.93, strohHa: 140, abfuhr: 0.25,
+  stufenPraemie: [6000, 10000, 14000, 16000, 20000, 25000, 30000], // beim Erreichen der Stufen 2 bis 8
+  stufenAbstand: 150,      // Tage zwischen zwei Stufen, damit nie zu viel auf einmal kommt
   leasing: 0.017,          // Rate je Monat vom Neupreis
   ueberholung: 0.5,        // Kosten einer Überholung: Anteil vom Neupreis je 100 Punkte Zustand
   nachbar: 0.8,            // Lohn für Arbeit beim Nachbarn, Anteil am Satz des Lohnunternehmers
@@ -40,7 +42,7 @@ export const FRUECHTE: Record<FruchtId, Frucht> = {
   mais: { n: 'Körnermais', kurz: 'Mais', a: 105, b: 150, reif: 272, ertrag: 9.6, preis: 206, kosten: 480, duenger: 200, dw: [152, 185], pf: [186, 222], boden: -5, farbe: '#c98f2e' },
   bohne: { n: 'Ackerbohnen', kurz: 'Bohnen', a: 62, b: 112, reif: 226, ertrag: 4.3, preis: 270, kosten: 270, duenger: 0, pf: [130, 180], boden: 8, farbe: '#7d9a4e' },
   klee: { n: 'Kleegras', kurz: 'Klee', a: 75, b: 262, reif: 0, schnitte: [140, 195, 248], ertrag: 4.2, preis: 66, kosten: 180, duenger: 0, boden: 9, farbe: '#5fa04a' },
-  ruebe: { n: 'Zuckerrüben', kurz: 'Rüben', a: 90, b: 128, reif: 276, ertrag: 68, preis: 33, kosten: 760, duenger: 230, dw: [135, 162], pf: [163, 205], boden: -4, frisch: true, hack: true, farbe: '#8fb552' },
+  ruebe: { n: 'Zuckerrüben', kurz: 'Rüben', a: 90, b: 128, reif: 276, ertrag: 68, preis: 35, kosten: 760, duenger: 230, dw: [135, 162], pf: [163, 205], boden: -4, frisch: true, hack: true, farbe: '#8fb552' },
   kartoffel: { n: 'Kartoffeln', kurz: 'Kartoffeln', a: 98, b: 140, reif: 254, ertrag: 40, preis: 112, kosten: 2050, duenger: 260, dw: [142, 164], pf: [165, 210], boden: -5, frisch: true, hack: true, farbe: '#7fa65a' },
 };
 export const KORN: FruchtId[] = ['weizen', 'gerste', 'raps', 'mais', 'bohne'];
@@ -58,7 +60,6 @@ export const ARBEIT: Record<ArbeitId, { n: string; lohn: number; trocken?: boole
   stroh: { n: 'Stroh pressen', lohn: 60, trocken: true, frei: true },
   boden: { n: 'Boden bearbeiten', lohn: 62 },
   saat: { n: 'Säen', lohn: 74 },
-  walzen: { n: 'Walzen', lohn: 22, frei: true },
   duengen: { n: 'Düngen', lohn: 28 },
   pflege: { n: 'Pflegen', lohn: 26 },
   mahd: { n: 'Futter bergen', lohn: 88, trocken: true },
@@ -68,10 +69,10 @@ export const LOHN = { leistung: 2, warteErnte: 6, warteRest: 14, max: 2, roden: 
 
 /** Arbeiten rund um den Hof. von/bis = Zeitraum im Jahr (darf über den Jahreswechsel gehen). */
 export const NEBEN: Record<NebenId, { n: string; von: number; bis: number; tage: number; geld: number; ort: 'wald' | 'gras' | 'weg' }> = {
-  holz: { n: 'Holz machen', von: 325, bis: 60, tage: 9, geld: 780, ort: 'wald' },
-  hecke: { n: 'Hecke schneiden', von: 335, bis: 58, tage: 6, geld: 420, ort: 'gras' },
-  heu: { n: 'Wegränder mähen', von: 150, bis: 184, tage: 6, geld: 520, ort: 'gras' },
-  wege: { n: 'Feldweg ausbessern', von: 300, bis: 336, tage: 7, geld: 560, ort: 'weg' },
+  holz: { n: 'Holz machen', von: 325, bis: 60, tage: 9, geld: 1000, ort: 'wald' },
+  hecke: { n: 'Hecke schneiden', von: 335, bis: 58, tage: 6, geld: 550, ort: 'gras' },
+  heu: { n: 'Wegränder mähen', von: 150, bis: 184, tage: 6, geld: 680, ort: 'gras' },
+  wege: { n: 'Feldweg ausbessern', von: 300, bis: 336, tage: 7, geld: 720, ort: 'weg' },
 };
 
 export const GEBAEUDE: Record<GebaeudeId, { n: string; d: string; stufen: { preis: number; wert: number; t: string }[] }> = {
@@ -108,15 +109,18 @@ export const KUNDEN: { n: string; f: FruchtId[] }[] = [
 export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export const NAMEN = ['Jule', 'Hannes', 'Mira', 'Tjark', 'Lotte', 'Emre', 'Greta', 'Piet', 'Ronja', 'Anton', 'Selma', 'Kasimir', 'Frida', 'Milan', 'Wiebke', 'Oskar', 'Nela', 'Bruno'];
 export const ARTEN: Record<Art, { n: string; kurz: string }> = {
-  traktor: { n: 'Traktoren', kurz: 'Traktor' }, drescher: { n: 'Mähdrescher', kurz: 'Mähdrescher' }, grubber: { n: 'Grubber', kurz: 'Grubber' }, pflug: { n: 'Pflüge', kurz: 'Pflug' }, saat: { n: 'Sätechnik', kurz: 'Sämaschine' },
-  streuer: { n: 'Düngerstreuer', kurz: 'Streuer' }, spritze: { n: 'Feldspritzen', kurz: 'Spritze' }, striegel: { n: 'Striegel', kurz: 'Striegel' }, walze: { n: 'Walzen', kurz: 'Walze' }, maeher: { n: 'Futterernte', kurz: 'Ladewagen' }, presse: { n: 'Ballenpressen', kurz: 'Ballenpresse' },
-  anhaenger: { n: 'Anhänger', kurz: 'Anhänger' }, lader: { n: 'Frontlader', kurz: 'Frontlader' }, leger: { n: 'Kartoffelleger', kurz: 'Kartoffelleger' }, roder: { n: 'Roder', kurz: 'Roder' },
+  traktor: { n: 'Traktoren', kurz: 'Traktor' }, boden: { n: 'Grubber', kurz: 'Grubber' }, saat: { n: 'Sämaschinen', kurz: 'Sämaschine' }, pflege: { n: 'Pflegegeräte', kurz: 'Pflegegerät' },
+  drescher: { n: 'Mähdrescher', kurz: 'Mähdrescher' }, roder: { n: 'Roder', kurz: 'Roder' }, wagen: { n: 'Transportwagen', kurz: 'Transportwagen' },
 };
-export const ART_HILFE: Record<Art, string> = {
-  traktor: 'Zieht alle Geräte. Mehr PS heißt: größere Geräte sind möglich.', drescher: 'Erntet Getreide, Raps, Mais und Bohnen, sobald alles trocken ist.', grubber: 'Bereitet den Boden schnell für die nächste Saat vor.', pflug: 'Langsamer als der Grubber, bringt aber 5 % mehr Ertrag.',
-  saat: 'Sät alles außer Kartoffeln.', streuer: 'Verteilt Dünger. Ohne Dünger gibt es 18 % weniger.', spritze: 'Pflegt die Bestände. Biobetriebe nehmen den Striegel.', striegel: 'Hält Unkraut ohne Spritze klein. Nur für Biobetriebe.', walze: 'Drückt im Spätwinter die Wintersaat an: 3 % mehr Ertrag.', maeher: 'Mäht Kleegras und bringt es als Futter heim.',
-  presse: 'Macht aus Getreidestroh Ballen und bringt je Hektar zusätzliches Geld.', anhaenger: 'Fährt die Ernte ab. Der Drescher muss nicht warten und wird schneller.', lader: 'Hilft beim Holz, an Hecken und Wegen: Die Arbeit bringt doppelt so viel.', leger: 'Legt Kartoffeln in Dämme.', roder: 'Erntet Rüben und Kartoffeln.',
-};
+/** So sieht der Spieler die Maschinen: sechs Gruppen, jede mit einer Aufgabe. */
+export const GRUPPEN: { id: string; n: string; d: string; arten: Art[] }[] = [
+  { id: 'traktor', n: 'Traktor', d: 'Zieht alle Geräte. Mehr PS heißt: größere Geräte sind möglich.', arten: ['traktor'] },
+  { id: 'boden', n: 'Boden', d: 'Bereitet Felder nach der Ernte für die nächste Saat vor.', arten: ['boden'] },
+  { id: 'saat', n: 'Saat', d: 'Sät und legt alle Früchte.', arten: ['saat'] },
+  { id: 'pflege', n: 'Pflege', d: 'Düngt und pflegt. Beides zusammen macht rund ein Viertel des Ertrags aus.', arten: ['pflege'] },
+  { id: 'ernte', n: 'Ernte', d: 'Mähdrescher für Getreide, Raps, Mais und Bohnen. Roder für Rüben und Kartoffeln.', arten: ['drescher', 'roder'] },
+  { id: 'transport', n: 'Transport', d: 'Birgt Futter für die Kühe, sammelt Stroh und fährt die Ernte ab, damit der Drescher nicht wartet.', arten: ['wagen'] },
+];
 export const KARTEN: Record<KartenId, { n: string; d: string; boden: number; kaufHa: number; regen: number; neben: number; ertrag: Partial<Record<FruchtId, number>> }> = {
   boerde: { n: 'Börde', d: 'Weites, gutes Ackerland mit einem Dorf am Rand. Ideal zum Anfangen.', boden: 62, kaufHa: 1, regen: 1, neben: 1, ertrag: {} },
   marsch: { n: 'Marsch', d: 'Große, schwere Felder zwischen Gräben und Deich. Fruchtbar, aber es regnet öfter.', boden: 72, kaufHa: 1.15, regen: 1.45, neben: 0.8, ertrag: { klee: 1.2, kartoffel: 1.1, raps: 1.08, mais: 0.9 } },

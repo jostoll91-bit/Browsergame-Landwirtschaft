@@ -1,6 +1,6 @@
 # Fahrplan: Hof & Halm
 
-Stand: 22.12.2026, Version 1.0.0-rc.2
+Stand: 23.12.2026, Version 1.0.0-rc.3
 
 ## Etappen
 
@@ -14,7 +14,8 @@ Stand: 22.12.2026, Version 1.0.0-rc.2
 | 6. Leute und Regeln | Namen, Erfahrung, Dauerregeln, Verwalter | fertig |
 | 7. Markt und Ereignisse | Lieferverträge, 18 Ereignisse, gute und schlechte Jahre | fertig |
 | 8. Langzeitziel | drei Gegenden, Hofübergabe, fünf Spielarten, Chronik mit Bildern | fertig |
-| 9. Version 1.0 | Kriterien H1 bis H8 | sechs erfüllt, zwei brauchen Menschen |
+| 9. Struktur und Übersicht | acht Hofstufen, sechs Maschinengruppen, verständlicher Rat, sichtbare Ereigniswirkung | fertig |
+| 10. Version 1.0 | Kriterien H1 bis H8 | sechs erfüllt, zwei brauchen Menschen |
 
 ## Kriterien für 1.0
 
@@ -33,6 +34,10 @@ Stand: 22.12.2026, Version 1.0.0-rc.2
 
 - Die Balancing-Werte liegen in TypeScript statt JSON. So prüft der Compiler jeden Wert, und Kommentare bleiben möglich.
 - Das Spiel hat ein eigenes Repository und liegt nicht neben dem Jagdspiel.
+
+## Offene Entscheidung
+
+Nach etwa fünf gespielten Hofjahren mit den Hofstufen entscheiden: „Hof & Halm“ weiter ausbauen oder mit dem Spiel durch die Epochen (`konzept-geschichte.md`) beginnen.
 
 ## Ideen nach 1.0
 

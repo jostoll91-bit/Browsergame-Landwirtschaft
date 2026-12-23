@@ -6,7 +6,8 @@ import type { ArbeitId, Art, Feld, FruchtId, Job, Maschine, NebenId, Person, Sta
 import { buche, euro, feld, flaeche, frucht, ha, istBio, jahrTag, klemm, melde, ort, waehle, winterruhe, zaehle, zahl, zufall, zwischen } from './basis.ts';
 import { einlagern, futterUeberschuss } from './betrieb.ts';
 import { bodenFaktor, dauerKlee, erntemenge, feldFertig, fremd, naechsterSchnitt, offeneArbeit, wartezeit, zuwachs } from './feldbau.ts';
-import { dieselFaktor, frei, leistung, mitArt, nameVon, notiere, platz, typ, verschleissFaktor } from './maschinen.ts';
+import { dieselFaktor, leistung, mitArt, nameVon, notiere, platz, typ, verfuegbar, verschleissFaktor } from './maschinen.ts';
+import { frei } from './stufen.ts';
 import { pruefeZiele } from './ziele.ts';
 
 const taetig = (s: Stand) => s.jobs.filter(j => !j.lohn && j.typ !== 'heim');
@@ -19,13 +20,10 @@ function wer(s: Stand, art: string): Person | null {
 export const personFaktor = (p: Person | undefined, art: string) => p ? 1 + p.erf * 0.2 + (p.mag === art ? 0.08 : 0) : 1;
 
 /** Welche Gerätearten kommen für eine Arbeit infrage? Die erste wird bevorzugt. */
-export function geraeteFuer(s: Stand, k: FruchtId, art: ArbeitId): Art[] {
+export function geraeteFuer(k: FruchtId, art: ArbeitId): Art[] {
   switch (art) {
     case 'ernte': return [FRUECHTE[k].frisch ? 'roder' : 'drescher'];
-    case 'saat': return [k === 'kartoffel' ? 'leger' : 'saat'];
-    case 'pflege': return [istBio(s) ? 'striegel' : 'spritze'];
-    case 'boden': return wartezeit(k, s.t) > 20 ? ['pflug', 'grubber'] : ['grubber', 'pflug'];
-    case 'duengen': return ['streuer']; case 'walzen': return ['walze']; case 'mahd': return ['maeher']; case 'stroh': return ['presse'];
+    case 'boden': return ['boden']; case 'saat': return ['saat']; case 'duengen': case 'pflege': return ['pflege']; case 'mahd': case 'stroh': return ['wagen'];
   }
 }
 export function lohnsatz(k: FruchtId, art: ArbeitId) {
@@ -38,11 +36,11 @@ export function gespann(s: Stand, arten: Art[]): Gespann {
   let grund = arten.at(-1) as string, da = false;
   for (const art of arten) {
     const alle = mitArt(s, art); if (!alle.length) continue;
-    const fr = alle.filter(m => frei(s, m)).sort((a, b) => leistung(b) - leistung(a));
+    const fr = alle.filter(m => verfuegbar(s, m)).sort((a, b) => leistung(b) - leistung(a));
     if (!fr.length) { if (!da) grund = art; da = true; continue; }
     da = true;
     if (art === 'drescher' || art === 'roder') return { m: fr[0], leistung: leistung(fr[0]), grund: '' };
-    const tr = mitArt(s, 'traktor').filter(m => frei(s, m)).sort((a, b) => typ(a).ps - typ(b).ps);
+    const tr = mitArt(s, 'traktor').filter(m => verfuegbar(s, m)).sort((a, b) => typ(a).ps - typ(b).ps);
     if (!tr.length) { grund = 'traktor'; continue; }
     for (const g of fr) { const t = tr.find(m => typ(m).ps >= typ(g).ps); if (t) return { m: t, g, leistung: leistung(g) * (t.eig.includes('flott') ? 1.1 : 1), grund: '' }; }
     grund = 'ps';
@@ -51,7 +49,7 @@ export function gespann(s: Stand, arten: Art[]): Gespann {
 }
 function rang(s: Stand, f: Feld, art: ArbeitId) {
   const d = jahrTag(s.t), c = frucht(f);
-  const r = { ernte: 100, saat: 90 + (30 - Math.min(30, c.b - d)), mahd: 70, stroh: 66, walzen: 50, duengen: 60, pflege: 60, boden: 40 + (30 - Math.min(30, wartezeit(f.frucht, s.t))) }[art];
+  const r = { ernte: 100, saat: 90 + (30 - Math.min(30, c.b - d)), mahd: 70, stroh: 66, duengen: 60, pflege: 60, boden: 40 + (30 - Math.min(30, wartezeit(f.frucht, s.t))) }[art];
   return (f.zuerst ? 1000 : 0) + r + Math.min(20, s.t - f.seit);
 }
 const leererJob = (s: Stand): Job => ({ nr: ++s.lfd, typ: 'feld', art: 'boden', feld: '', m: 0, g: 0, wer: 0, leistung: 1, lohn: false, phase: 'hin', x: RAND[0], y: RAND[1], rx: 0, ry: -1, pfad: [], rest: 0, ganz: 0, bei: 0, steht: false, weg: false });
@@ -67,7 +65,6 @@ function starteFeld(s: Stand, f: Feld, art: ArbeitId, g: Gespann, lohn: boolean,
   if (nachbar) return;
   if (art === 'saat' && f.erledigt === 0) { buche(s, 'Saatgut und Pflanzenschutz', -FRUECHTE[k].kosten * n * (istBio(s) ? BIO.saat : 1)); f.verspaetet = Math.max(0, jahrTag(s.t) - FRUECHTE[k].b + 25); }
   if (art === 'duengen' && f.erledigt === 0) buche(s, 'Dünger', -duengerKosten(s, k) * n);
-  if (art === 'boden') f.gepfluegt = !!g.g && typ(g.g).art === 'pflug';
 }
 
 export function verteile(s: Stand, dt: number) {
@@ -81,7 +78,7 @@ export function verteile(s: Stand, dt: number) {
   offen.sort((a, b) => b[0] - a[0]);
   let wartend = 0;
   for (const [, f, art] of offen) {
-    const g = gespann(s, geraeteFuer(s, f.frucht, art)), wartet = s.t - f.seit;
+    const g = gespann(s, geraeteFuer(f.frucht, art)), wartet = s.t - f.seit;
     if (g.m && freieLeute(s) > 0) { starteFeld(s, f, art, g, false); continue; }
     if (ARBEIT[art].frei) continue;
     wartend++;
@@ -93,18 +90,18 @@ export function verteile(s: Stand, dt: number) {
   for (const e of s.jobs.filter(j => j.typ === 'feld' && j.art === 'ernte' && !j.lohn)) {
     if (freieLeute(s) < 1) break;
     if (s.jobs.some(j => j.typ === 'abfuhr' && j.bei === e.nr)) continue;
-    const g = gespann(s, ['anhaenger']); if (!g.m) break;
-    const j = leererJob(s); Object.assign(j, { typ: 'abfuhr', art: 'abfuhr', feld: e.feld, bei: e.nr, wer: wer(s, 'ernte')?.id || 0, leistung: g.leistung }); losfahren(s, j, g, karte(s).spur[e.feld][0]);
+    const g = gespann(s, ['wagen']); if (!g.m) break;
+    const j = leererJob(s); Object.assign(j, { typ: 'abfuhr', art: 'abfuhr', feld: e.feld, bei: e.nr, wer: wer(s, 'ernte')?.id || 0, leistung: SPIEL.abfuhr + (g.leistung > 4 ? 0.1 : 0) }); losfahren(s, j, g, karte(s).spur[e.feld][0]);
   }
   if (wartend) return;
   if (s.nebenarbeit) for (const n of s.neben) {
     if (freieLeute(s) < 1) break;
     if (s.jobs.some(j => j.typ === 'neben' && j.bei === n.nr)) continue;
-    const l = gespann(s, ['lader']), t = mitArt(s, 'traktor').filter(m => frei(s, m)).sort((a, b) => typ(a).ps - typ(b).ps)[0], g: Gespann = l.m ? l : { m: t, leistung: 1, grund: '' };
+    const t = mitArt(s, 'traktor').filter(m => verfuegbar(s, m)).sort((a, b) => typ(a).ps - typ(b).ps)[0], g: Gespann = { m: t, leistung: 1, grund: '' };
     if (!g.m) break;
-    const j = leererJob(s), p = wer(s, n.art); Object.assign(j, { typ: 'neben', art: n.art, bei: n.nr, wer: p?.id || 0, rest: n.rest, ganz: NEBEN[n.art].tage, leistung: personFaktor(p || undefined, n.art) * (g.g ? 1.4 : 1) }); losfahren(s, j, g, [n.x, n.y]);
+    const j = leererJob(s), p = wer(s, n.art); Object.assign(j, { typ: 'neben', art: n.art, bei: n.nr, wer: p?.id || 0, rest: n.rest, ganz: NEBEN[n.art].tage, leistung: personFaktor(p || undefined, n.art) }); losfahren(s, j, g, [n.x, n.y]);
   }
-  if (s.lohnarbeit && !winterruhe(s)) lohnarbeit(s);
+  if (s.lohnarbeit && frei(s, 'lohnarbeit') && !winterruhe(s)) lohnarbeit(s);
 }
 /** Freie Maschinen verdienen beim Nachbarn oder außerhalb der Gemarkung Geld. */
 function lohnarbeit(s: Stand) {
@@ -113,12 +110,12 @@ function lohnarbeit(s: Stand) {
     if (f.besitz || freieLeute(s) < 1 || s.jobs.some(j => j.feld === f.id)) continue;
     const z = fremd(s, f), art: ArbeitId | null = z.stufe === 'reif' && !s.regen && !FRUECHTE[z.frucht].frisch ? 'ernte' : z.stufe === 'stoppel' && d > 190 && d < 320 && s.t - f.fremdAb > 4 && f.fremdBoden < s.t - 200 ? 'boden' : null;
     if (!art) continue;
-    const g = gespann(s, geraeteFuer(s, z.frucht, art)); if (g.m && g.leistung > 1.1) { f.erledigt = 0; starteFeld(s, f, art, g, false, true); }
+    const g = gespann(s, geraeteFuer(z.frucht, art)); if (g.m && g.leistung > 1.1) { f.erledigt = 0; starteFeld(s, f, art, g, false, true); }
   }
   if (freieLeute(s) < 2) return;
   // Kurz vor der eigenen Ernte bleiben Drescher und Roder zu Hause
   const bald = (frisch: boolean) => s.felder.some(f => f.besitz && f.frucht !== 'klee' && !!frucht(f).frisch === frisch && (f.stufe === 'reif' || (f.stufe === 'wachsen' && f.reif - s.t < SPIEL.auswaertsTage + 4)));
-  const wahl: [Art[], ArbeitId, number, number][] = [[['drescher'], 'ernte', 186, 300], [['roder'], 'ernte', 255, 330], [['grubber', 'pflug'], 'boden', 80, 335], [['saat'], 'saat', 80, 330], [['maeher'], 'mahd', 140, 260], [['presse'], 'stroh', 190, 250], [['spritze', 'striegel'], 'pflege', 95, 215], [['streuer'], 'duengen', 65, 190]];
+  const wahl: [Art[], ArbeitId, number, number][] = [[['drescher'], 'ernte', 186, 300], [['roder'], 'ernte', 255, 330], [['boden'], 'boden', 80, 335], [['saat'], 'saat', 80, 330], [['pflege'], 'pflege', 65, 215]];
   for (const [arten, art, a, b] of wahl) {
     if (d < a || d > b || (ARBEIT[art].trocken && s.regen) || (arten[0] === 'drescher' && bald(false)) || (arten[0] === 'roder' && bald(true))) continue;
     const g = gespann(s, arten); if (!g.m || g.m.pause > s.t || (g.g && g.g.pause > s.t) || g.leistung < 1.5) continue;
@@ -159,7 +156,7 @@ export function arbeite(s: Stand, j: Job, dt: number) {
   if (j.typ === 'neben') {
     const n = s.neben.find(x => x.nr === j.bei); j.rest -= dt * j.leistung; if (n) n.rest = j.rest;
     if (j.rest <= 0 || !n) {
-      if (n) { const geld = NEBEN[n.art].geld * KARTEN[s.karte].neben * (g ? 2 : 1); buche(s, 'Nebenarbeit', geld); if (m) m.verdient += geld; zaehle(s, 'neben'); s.neben = s.neben.filter(x => x !== n); }
+      if (n) { const geld = NEBEN[n.art].geld * KARTEN[s.karte].neben; buche(s, 'Nebenarbeit', geld); if (m) m.verdient += geld; zaehle(s, 'neben'); s.neben = s.neben.filter(x => x !== n); }
       heim(s, j, m);
     }
     return;
@@ -178,7 +175,7 @@ export function arbeite(s: Stand, j: Job, dt: number) {
   const hilfe = art === 'ernte' ? s.jobs.find(x => x.typ === 'abfuhr' && x.bei === j.nr && x.phase !== 'hin') : undefined, h = Math.min(j.leistung * (1 + (hilfe?.leistung || 0)) * dt, n - f.erledigt);
   if (art === 'ernte') f.summe += h * (1 - klemm((s.t - f.reif - SPIEL.kulanz) * SPIEL.verlustTag, 0, 0.4));
   f.erledigt += h; nutze(s, m, h, dt); nutze(s, g, h, dt);
-  if (j.lohn) buche(s, 'Lohnunternehmer', -h * lohnsatz(f.frucht, art)); else buche(s, 'Diesel', -h * SPIEL.diesel * (m ? dieselFaktor(m) : 1) * (g && typ(g).art === 'pflug' ? 1.6 : 1));
+  if (j.lohn) buche(s, 'Lohnunternehmer', -h * lohnsatz(f.frucht, art)); else buche(s, 'Diesel', -h * SPIEL.diesel * (m ? dieselFaktor(m) : 1));
   if (j.typ === 'nachbar') { const geld = h * ARBEIT[art].lohn * SPIEL.nachbar; buche(s, 'Lohnarbeit', geld); if (m) m.verdient += geld; zaehle(s, 'lohnarbeit', geld); }
   const p = Math.min(f.erledigt, n - 1), i = Math.floor(p), a = spur[i], b = spur[Math.min(i + 1, n - 1)], r = p - i;
   j.x = a[0] + (b[0] - a[0]) * r; j.y = a[1] + (b[1] - a[1]) * r; if (b !== a) { j.rx = b[0] - a[0]; j.ry = b[1] - a[1]; }
@@ -201,9 +198,9 @@ function fertig(s: Stand, f: Feld, art: ArbeitId, m?: Maschine) {
   switch (art) {
     case 'boden': f.stufe = 'bereit'; break;
     case 'stroh': f.stroh = false; buche(s, 'Stroh', n * SPIEL.strohHa); break;
-    case 'walzen': f.gewalzt = true; break; case 'duengen': f.geduengt = true; break; case 'pflege': f.gepflegt = true; break;
+    case 'duengen': f.geduengt = true; break; case 'pflege': f.gepflegt = true; break;
     case 'saat':
-      f.stufe = 'wachsen'; f.saat = s.t; f.geduengt = f.gepflegt = f.gewalzt = false; f.letzterSchnitt = 0;
+      f.stufe = 'wachsen'; f.saat = s.t; f.geduengt = f.gepflegt = false; f.letzterSchnitt = 0;
       if (f.frucht === 'klee') f.schnitt = naechsterSchnitt(s.t + 45); else { f.reif = Math.floor(s.t / 360) * 360 + c.reif; if (f.reif < s.t + 40) f.reif += 360; }
       break;
     case 'mahd': {
@@ -214,7 +211,7 @@ function fertig(s: Stand, f: Feld, art: ArbeitId, m?: Maschine) {
     }
     case 'ernte': {
       const t = erntemenge(s, f) * f.summe / n, k = f.frucht; f.letzte = { frucht: k, t, ha: t / n }; s.lager[k] += t; f.boden = klemm(f.boden + zuwachs(f.boden, c.boden), 30, 100);
-      if (m) zaehle(s, 'selbst', n); zaehle(s, 'ernte'); zaehle(s, 'tonnen', t); zaehle(s, 'f_' + k);
+      if (m) zaehle(s, 'selbst', n); zaehle(s, 'ernte'); if (!ort(s, f.id).start) zaehle(s, 'neuland'); zaehle(s, 'tonnen', t); zaehle(s, 'f_' + k);
       melde(s, `${name}: ${zahl(t)} t ${c.kurz} geerntet (${zahl(t / n, 1)} t/ha).`, 'gut'); feldFertig(s, f); f.stroh = !!c.stroh; einlagern(s, k); pruefeZiele(s);
     }
   }

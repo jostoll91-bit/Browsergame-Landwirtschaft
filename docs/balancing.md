@@ -1,31 +1,32 @@
 # Balancing
 
-Stand: 22.12.2026, Version 1.0.0-rc.1. Messung mit `npm run vergleich -- 8`: acht Durchläufe je Spielweise über 20 Jahre in der Börde, angegeben ist der Median. Der Bot folgt demselben Rat, den auch der Spieler sieht.
+Stand: 23.12.2026, Version 1.0.0-rc.3. Messung mit `npm run vergleich -- 8`: acht Durchläufe je Spielweise über 20 Jahre in der Börde, angegeben ist der Median. Der Bot folgt demselben Rat, den auch der Spieler sieht.
 
-| Spielweise | Überschuss Jahr 1 / 3 / 6 / 10 (T€) | Mittel Jahr 11–20 (T€) | alle Felder | schuldenfrei | Maschinen Jahr 3 / 10 / 20 | Entscheidungen je Jahr, früh / spät | Stundungen |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| nichts | 16 / 15 / 18 / 17 | 17 | – | J11 | 6 / 6 / 6 | 0 / 0 | 0 |
-| ruhig | 17 / 34 / 61 / 77 | 132 | J12 | J11 | 9 / 20 / 29 | 6 / 7 | 0 |
-| fleissig | 17 / 41 / 57 / 87 | 103 | J14 | J11 | 11 / 22 / 29 | 6 / 7 | 1 |
-| acker | 17 / 39 / 22 / 116 | 140 | J14 | J15 | 10 / 16 / 31 | 7 / 6 | 3 |
-| milch | 30 / 28 / 44 / 83 | 178 | J15 | J11 | 8 / 14 / 23 | 7 / 6 | 0 |
-| hackfrucht | 38 / 54 / 109 / 86 | 144 | J13 | J13 | 11 / 21 / 29 | 8 / 5 | 11 |
-| bio | 32 / 20 / 59 / 111 | 154 | J14 | J14 | 7 / 15 / 32 | 6 / 6 | 1 |
-| energie | 35 / 25 / 38 / 71 | 179 | J15 | J12 | 8 / 17 / 28 | 7 / 6 | 1 |
+| Spielweise | Überschuss Jahr 1 / 3 / 6 / 10 (T€) | Mittel Jahr 11–20 (T€) | alle Felder | schuldenfrei | Maschinen Jahr 3 / 10 / 20 | Entscheidungen je Jahr, früh / spät | Stundungen | Stufe 2 bis 8 im Jahr |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nichts | 14 / 13 / 13 / 12 | 15 | – | J11 | 5 / 5 / 5 | 0 / 0 | 0 | 1, dann keine |
+| ruhig | 7 / 32 / 46 / 87 | 212 | J11 | J11 | 8 / 16 / 23 | 5 / 6 | 3 | 1, 2, 4, 4, 6, 12, 13 |
+| fleissig | 7 / 29 / 57 / 68 | 238 | J9 | J16 | 8 / 17 / 23 | 6 / 6 | 4 | 1, 2, 4, 4, 5, 10, 10 |
+| acker | 7 / 32 / 43 / 38 | 157 | J12 | J13 | 8 / 13 / 22 | 5 / 6 | 4 | 1, 2, 4, 5, 8, 9, 11 |
+| milch | 7 / 32 / 51 / 157 | 222 | J14 | J11 | 8 / 15 / 20 | 6 / 5 | 0 | 1, 2, 4, 7, 8, 12, 13 |
+| hackfrucht | 7 / 32 / 39 / 200 | 158 | J11 | J11 | 8 / 14 / 20 | 5 / 5 | 4 | 1, 2, 4, 5, 6, 8, 9 |
+| bio | 7 / 32 / 43 / 83 | 205 | J11 | J12 | 8 / 15 / 22 | 5 / 5 | 1 | 1, 2, 4, 5, 6, 8, 9 |
+| energie | 7 / 32 / 66 / 102 | 189 | J11 | J11 | 8 / 14 / 19 | 7 / 5 | 1 | 1, 2, 4, 5, 6, 8, 10 |
 
 „Nichts“ schaut nur zu, „ruhig“ entscheidet einmal im Monat, „fleißig“ alle sechs Tage. Die übrigen fünf verfolgen je eine Ausrichtung.
 
 ## Was die Zahlen zeigen
 
 - **Zuschauen trägt.** Ohne jede Eingabe ist der Hof nach elf Jahren schuldenfrei.
-- **Die fünf Ausrichtungen liegen nah beieinander:** 140.000 bis 179.000 € im Jahr, Faktor 1,28. Angestrebt waren höchstens 1,5.
-- **Ein großer Hof macht nicht mehr Arbeit.** Die Zahl der Entscheidungen bleibt bei etwa sechs im Jahr.
-- **Hackfrüchte sind am riskantesten.** Sie zehren am Boden und führen am häufigsten zu Stundungen.
+- **Die ersten Jahre verlaufen gleich.** Die Ausrichtungen trennen sich erst mit Stufe 4 bis 7, weil vorher nur Ackerbau frei ist.
+- **Die fünf Ausrichtungen liegen zwischen 157.000 und 222.000 € im Jahr,** Faktor 1,41. Angestrebt sind höchstens 1,5.
+- **Ein großer Hof macht nicht mehr Arbeit.** Es bleibt bei fünf bis sechs Entscheidungen im Jahr.
+- **Stufen 2 bis 5 fallen in die ersten vier bis sieben Jahre,** der Meisterhof ist zwischen Jahr 9 und 13 erreicht.
 - **Jede Maschine wird gebraucht.** `npm run sim -- 5 20` kauft über alle Spielweisen und Marken jedes Modell mindestens einmal.
 
 ## Schuldenberg
 
-Mit 260.000 € Kredit: Wer sofort alles tilgt, holt Silber (Jahr 15). Wer erst investiert und ab Jahr 4 bis 8 tilgt, holt je nach Verlauf Gold oder Silber (Jahr 9 bis 11).
+Mit 260.000 € Kredit, je acht Durchläufe, Median: Wer sofort alles tilgt, ist in Jahr 18 fertig und bekommt Bronze. Wer erst investiert und ab Jahr 4 tilgt, holt meist Gold (Jahr 8 bis 13). Ab Jahr 6 oder 8 wird es meist Silber.
 
 ## Grenzen der Messung
 

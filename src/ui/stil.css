@@ -33,6 +33,10 @@ main{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 3
 #meldung div{background:#fffffff2;border-radius:8px;padding:6px 11px;font-size:13.5px;line-height:1.35;box-shadow:0 1px 6px #0002;animation:rein .4s}
 #meldung .ziel{background:var(--signal);font-weight:700}#meldung .warn{background:#ffe3d8}
 @keyframes rein{from{opacity:0;transform:translateY(-6px)}}
+#rat .kern.knapp{display:flex;justify-content:space-between;gap:10px;align-items:center;border:0;text-align:left}#rat .knapp b{display:inline;font-size:14px}.mehr{text-decoration:underline;flex:none}#rat .weg{border:0;text-align:left;width:100%}#rat .neu{background:var(--signal)}
+.sache{display:flex;gap:10px;align-items:center;background:#eef3ea;border-radius:9px;padding:7px;margin-top:8px}.sache canvas{flex:none}#rat .tat{margin:9px 0 6px}#rat .tat button{flex:1 1 auto;padding:5px 10px}
+.gruppen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}.gruppen button{border:0;border-radius:8px;min-height:44px;background:#dfe7dc;font-weight:700;font-size:14.5px}.gruppen .an{background:var(--gruen);color:#fff}.nutzen{color:#22572c;font-weight:700;font-size:14.5px}
+.antwort .chips,.antwort .chips span{display:inline-flex}.antwort .chips{display:flex}
 #arbeit .kopf{background:#1f3b2ce6;font-weight:700;justify-self:start;gap:14px}#arbeit .kopf span:last-child{font-weight:400;text-decoration:underline}
 #zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 #zoom button{width:44px;height:44px;border:0;border-radius:9px;background:#fffffff2;font-size:23px;line-height:1;box-shadow:0 1px 6px #0003;display:grid;place-items:center}#zoom svg{width:24px;fill:var(--tinte)}
@@ -49,6 +53,7 @@ h2{font-size:21px;line-height:1.15;margin:20px 0 8px}h3{font-size:16px;margin:20
 p{margin:0 0 9px}.leise{color:var(--leise);font-size:14px}.block{display:block;text-align:left}.oben{margin-top:9px}.vorn{margin:0 0 9px!important}
 .k{background:var(--karte);border-radius:10px;padding:11px 12px;margin-bottom:8px}.k>p:last-child{margin-bottom:0}
 button.k{width:100%;text-align:left;border:0;display:block}.k.zeile{display:flex}.k.zeile>:last-child{white-space:nowrap;flex:none}
+.k.hinweis{background:#fff3cf}
 .quer{display:grid!important;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;padding:6px 12px 6px 6px}
 .zeile{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.zeile>:first-child,.tat button,.leise,h2,h3{overflow-wrap:anywhere;hyphens:auto}.zeile>:last-child:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .balken{height:8px;border-radius:4px;background:#dfe5db;overflow:hidden;margin:6px 0 3px}.balken i{display:block;height:100%;background:#5a9a4a}
@@ -78,10 +83,10 @@ textarea{padding:8px;font-size:14px;resize:vertical;overflow-wrap:anywhere}
 #kinoende{display:none;position:fixed;right:16px;bottom:16px;border:0;border-radius:9px;background:#1f3b2cb8;color:#fff;min-height:44px;padding:0 16px;font-weight:700;z-index:4}
 .pur header,.pur aside,.pur #rat,.pur #arbeit,.pur #zoom,.pur #meldung{display:none}.pur main{grid-template:minmax(0,1fr)/minmax(0,1fr)!important}.pur #kinoende{display:block}
 @media(max-width:820px){
-  main{grid-template:minmax(0,1fr) 48%/minmax(0,1fr)}main.zu{grid-template-rows:minmax(0,1fr) 46px}main.zu aside{position:static;width:auto}main.zu nav{border-radius:0}main.zu #zoom{top:12px}main.zu #meldung{top:auto}.zumachen{display:none}
+  main{grid-template:minmax(0,1fr) 48%/minmax(0,1fr)}main.zu{grid-template-rows:minmax(0,1fr) 46px}main.zu aside{position:static;width:auto}main.zu nav{border-radius:0}main.zu #zoom{top:12px}main.zu #meldung{top:auto}main:not(.zu) #rat{display:none}.zumachen{display:none}
   header{flex-wrap:wrap;padding:6px 10px;gap:4px 14px}h1{display:none}#zeit{width:auto;flex:1 1 130px}#geld{font-size:18px}
   #tempo button{min-width:38px}#meldung{top:auto;bottom:12px;right:12px;width:46%}#arbeit{width:46%}#folgen{bottom:auto;top:12px}
 }
-@media(max-width:480px){header{flex-wrap:nowrap;gap:9px}#wetter{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#datum{white-space:nowrap;font-size:14.5px}#geld{font-size:16.5px;white-space:nowrap}#kreditzeile{display:none}#arbeit button:nth-child(n+4),#meldung div:nth-child(n+2){display:none}#rat{width:calc(100% - 78px)}#rat .kern p{display:none}#rat .kern{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px 7px 12px}#rat .kern>button{margin:0;flex:none;padding:4px 10px}#rat .kern b{font-size:14px;line-height:1.25}#rat .brief span{display:none}#tempo button{min-width:36px}#zeit{flex:1 1 0}.quer{grid-template-columns:84px minmax(0,1fr)}canvas.klein{width:84px;height:56px}}
+@media(max-width:480px){header{flex-wrap:nowrap;gap:9px}#wetter{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#datum{white-space:nowrap;font-size:14.5px}#geld{font-size:16.5px;white-space:nowrap}#kreditzeile{display:none}#arbeit button:nth-child(n+4),#meldung div:nth-child(n+2){display:none}#rat{width:calc(100% - 78px)}#rat .brief span{display:none}#tempo button{min-width:36px}#zeit{flex:1 1 0}.quer{grid-template-columns:84px minmax(0,1fr)}canvas.klein{width:84px;height:56px}}
 @media(max-height:560px){canvas.gross{height:96px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

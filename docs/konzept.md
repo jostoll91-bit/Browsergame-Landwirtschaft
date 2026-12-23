@@ -11,26 +11,48 @@ Die Karte trägt das Wesentliche, alles andere liegt eine Ebene tiefer.
 - **Das Menü** ist zu, bis man es braucht. Die Liste der laufenden Arbeiten ist eingeklappt. Der Rat verschwindet, wenn es nichts zu raten gibt.
 - **Freie Felder** sind nur bei offenem Reiter „Felder“ mit einem Plus markiert.
 
+## Hofstufen
+
+Der Hof beginnt mit Feldern und fünf Maschinen. Jede Stufe hat ein Ziel, eine Prämie und schaltet eine Sache frei. Zwischen zwei Stufen liegen mindestens 150 Spieltage. Was noch nicht frei ist, taucht auch nicht auf.
+
+| Stufe | Neu | Ziel für die nächste Stufe |
+| --- | --- | --- |
+| 1 Der Anfang | Fruchtfolge, erste Maschinen | erste Ernte |
+| 2 Mehr Land | Nachbarfelder, Gebrauchtmarkt, Ereignisse | ein Nachbarfeld dazunehmen und dort ernten |
+| 3 Eigene Ernte | Mähdrescher, Leute, Lohnarbeit | 40 Hektar mit eigenem Mähdrescher ernten |
+| 4 Der Hof wächst | Lager, Werkstatt, Solar, Büro, Mais | ein Gebäude |
+| 5 Tiere | Stall, Kleegras, Transportwagen, Teilen und Leasen | 90 Hektar |
+| 6 Direkt verkaufen | Hofladen, Lieferverträge | drei verschiedene Gebäude |
+| 7 Große Technik | Rüben, Kartoffeln, Roder, größte Maschinen, Biogas | 120 Hektar |
+| 8 Meisterhof | Bio, Dauerregeln, Verwalter, Übergabe | – |
+
+## Rat und Hinweise
+
+- Ein Rat nennt immer Grund, Gegenstand, Preis, Nutzen und was ohne Kauf geschieht. „So lassen“ blendet ihn für ein Jahr aus.
+- Gibt es nichts zu raten, steht dort das nächste Ziel.
+- Ein wartendes Feld erklärt beim Antippen, worauf es wartet, was das kostet und wer einspringt.
+- Ereignisse zeigen die Wirkung jeder Antwort vorher und das Ergebnis danach. Ein guter Ruf macht Land günstiger.
+
 ## Kreislauf
 
 1. **Jahr:** Bodenbearbeitung, Aussaat, Pflege und Ernte folgen dem Kalender. Ein Jahr dauert bei Tempo 1× gut sieben Minuten.
 2. **Engpass:** Irgendwann reicht die Kraft nicht. Es fehlen Leute, Zugkraft oder ein breiteres Gerät.
 3. **Anschaffung:** Der Rat nennt den Engpass, du entscheidest: neu, gebraucht, geteilt, geleast oder gar nicht.
 4. **Wachstum:** Mehr Fläche, neue Betriebszweige, ein größerer Hof auf der Karte.
-5. **Übergabe:** Nach mindestens acht Jahren, schuldenfrei und mit 100 Hektar, beginnt die nächste Generation in einer anderen Gegend mit einem Vorteil.
+5. **Übergabe:** Nach mindestens acht Jahren, schuldenfrei, mit 100 Hektar und auf Stufe 8, beginnt die nächste Generation in einer anderen Gegend mit einem Vorteil.
 
 ## Maschinen (Schwerpunkt)
 
-- 15 Arten, 46 Modelle, vier erfundene Marken: Brummer (robust), Halmer (schnell), Ostrad (günstig), Tannhof (sparsam)
+- Sechs Gruppen (Traktor, Boden, Saat, Pflege, Ernte, Transport), 26 Modelle, vier erfundene Marken: Brummer (robust), Halmer (schnell), Ostrad (günstig), Tannhof (sparsam)
 - Jede Maschine hat Zustand, Alter, Stunden, Lebenslauf, frei wählbaren Namen und Lack
 - Gebrauchtmarkt mit Einzelstücken und Eigenheiten wie treu, durstig, flott oder Klassiker. Angebote bleiben mindestens ein halbes Jahr
-- Geräte brauchen passende Zugkraft. Anhänger beschleunigen die Ernte, Frontlader verdoppeln den Lohn für Nebenarbeiten
+- Geräte brauchen passende Zugkraft. Ein Transportwagen beschleunigt die Ernte
 - Freie Maschinen verdienen bei Nachbarn und auswärts Geld. Kurz vor der eigenen Ernte bleiben die Erntemaschinen zu Hause
 - Verschleiß führt höchstens zu einer kurzen Pause, nie zu einem Verlust
 
 ## Betriebszweige
 
-Ackerbau mit acht Früchten, Kühe im Stall oder auf der Weide, Hofladen mit bis zu drei Waren, Biogas, Solar, Bio-Umstellung. In der Messung liegen fünf Ausrichtungen höchstens um den Faktor 1,3 auseinander.
+Ackerbau mit acht Früchten, Kühe im Stall oder auf der Weide, Hofladen mit bis zu drei Waren, Biogas, Solar, Bio-Umstellung. In der Messung liegen fünf Ausrichtungen höchstens um den Faktor 1,4 auseinander.
 
 ## Was den Spieler nie treffen soll
 

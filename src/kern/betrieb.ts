@@ -4,6 +4,7 @@ import type { ArbeitId, Feld, FruchtId, GebaeudeId, JahrArt, NebenId, Person, St
 import { bodenSchnitt, buche, chronik, eigene, euro, feld, flaeche, ha, istBio, jahr, jahrTag, klemm, melde, monat, ort, waehle, zaehle, zahl, zufall } from './basis.ts';
 import { waehleFrucht, zuwachs } from './feldbau.ts';
 import { leasingkosten, marktMonat, nameVon, typ } from './maschinen.ts';
+import { frei } from './stufen.ts';
 import { pruefeZiele } from './ziele.ts';
 
 // ---------------- Gebäude ----------------
@@ -23,7 +24,9 @@ export function setzeBio(s: Stand, an: boolean) {
 
 // ---------------- Land ----------------
 export const landPreis = (s: Stand, f: Feld) => Math.round(ha(s, f) * SPIEL.kaufHa * KARTEN[s.karte].kaufHa / 100) * 100;
-export const abstand = (s: Stand, f: Feld) => ha(s, f) * SPIEL.abstandHa;
+/** Wer einen guten Ruf hat, bekommt Land günstiger: von +6 % bei Ruf 0 bis -24 % bei Ruf 100. */
+export const rufFaktor = (ruf: number) => 1.06 - ruf * 0.003;
+export const abstand = (s: Stand, f: Feld) => Math.round(ha(s, f) * SPIEL.abstandHa * rufFaktor(s.ruf) / 100) * 100;
 export function nimmFeld(s: Stand, id: string, art: 'pacht' | 'kauf') {
   const f = feld(s, id); if (f.besitz === 'kauf' || f.besitz === art) return false;
   const p = art === 'kauf' ? landPreis(s, f) : abstand(s, f); if (s.geld < p) return false;
@@ -75,6 +78,7 @@ export function futterUeberschuss(s: Stand) { const z = s.lager.klee - futterJah
 
 // ---------------- Verträge ----------------
 export function vertragsMonat(s: Stand) {
+  if (!frei(s, 'vertrag')) return;
   s.angebote = s.angebote.filter(v => s.t - v.seit < 330); if (s.angebote.length >= 3) return;
   const baut = new Set(eigene(s).flatMap(f => f.folge)), l = KUNDEN.flatMap(k => k.f.filter(f => baut.has(f)).map(f => [k.n, f] as const)).filter(([n]) => ![...s.angebote, ...s.vertraege].some(v => v.kunde === n)); if (!l.length) return;
   const [kunde, frucht] = waehle(s, l), f = FRUECHTE[frucht], menge = Math.max(10, Math.round(flaeche(s) * (0.2 + zufall(s) * 0.4) * f.ertrag / 10) * 10), p = Math.round(f.preis * (s.bio.status === 'ja' ? BIO.preis : 1) * (1.02 + zufall(s) * 0.1 + s.ruf / 1000));

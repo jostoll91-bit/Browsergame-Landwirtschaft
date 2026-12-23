@@ -15,7 +15,7 @@ export const naechsterSchnitt = (ab: number) => { for (let j = Math.floor(ab / 3
 export const dauerKlee = (f: Feld) => f.folge.every(k => k === 'klee');
 export function feldFertig(s: Stand, f: Feld) {
   f.vor.unshift(f.frucht); f.vor.length = Math.min(f.vor.length, 3);
-  f.stufe = 'stoppel'; f.abgeerntet = s.t; f.erledigt = 0; f.summe = 0; f.gepfluegt = false; f.fi = (f.fi + 1) % f.folge.length; waehleFrucht(s, f);
+  f.stufe = 'stoppel'; f.abgeerntet = s.t; f.erledigt = 0; f.summe = 0; f.fi = (f.fi + 1) % f.folge.length; waehleFrucht(s, f);
 }
 export function setzeFolge(s: Stand, id: string, folge: FruchtId[]) {
   const f = feld(s, id); f.folge = folge.filter(k => FRUECHTE[k]).slice(0, 4);
@@ -44,7 +44,7 @@ export function ertragsFaktoren(s: Stand, f: Feld): [string, number][] {
   const c = frucht(f), bio = istBio(s);
   return [
     ['Boden', bodenFaktor(f)], ['Fruchtfolge', folgeFaktor(f)], ['Dünger', f.geduengt || !c.duenger || bio ? 1 : SPIEL.ohneDuenger], ['Pflege', f.gepflegt || !c.pf ? 1 : bio ? BIO.ohnePflege : SPIEL.ohnePflege],
-    ['Pflug', f.gepfluegt ? SPIEL.gepfluegt : 1], ['Walze', f.gewalzt ? SPIEL.gewalzt : 1], ['späte Saat', 1 - Math.min(0.2, f.verspaetet * 0.006)], ['Gegend', KARTEN[s.karte].ertrag[f.frucht] ?? 1], ['Bio', bio ? BIO.ertrag : 1], ['Wetter', s.jahrgang],
+    ['späte Saat', 1 - Math.min(0.2, f.verspaetet * 0.006)], ['Gegend', KARTEN[s.karte].ertrag[f.frucht] ?? 1], ['Bio', bio ? BIO.ertrag : 1], ['Wetter', s.jahrgang],
   ];
 }
 export const ertragFaktor = (s: Stand, f: Feld) => ertragsFaktoren(s, f).reduce((n, [, v]) => n * v, 1);
@@ -54,14 +54,13 @@ export function offeneArbeit(s: Stand, f: Feld): ArbeitId | null {
   if (!f.besitz || winterruhe(s)) return null;
   const d = jahrTag(s.t), c = frucht(f);
   if (f.stufe === 'stoppel') {
-    if (f.stroh && (s.t - f.abgeerntet > 16 || !hat(s, 'presse'))) f.stroh = false;
+    if (f.stroh && (s.t - f.abgeerntet > 16 || !hat(s, 'wagen'))) f.stroh = false;
     return f.stroh ? 'stroh' : 'boden';
   }
   if (f.stufe === 'bereit') return d >= c.a && d <= c.b ? 'saat' : null;
   if (f.stufe === 'reif') return 'ernte';
   if (f.frucht === 'klee') return s.t >= f.schnitt ? 'mahd' : null;
   if (s.t - f.saat < 25) return null;
-  if (!f.gewalzt && c.winter && d < 75 && hat(s, 'walze')) return 'walzen';
   if (!f.geduengt && c.duenger && !istBio(s) && zwischen(d, ...c.dw!)) return 'duengen';
   if (!f.gepflegt && c.pf && zwischen(d, ...c.pf)) return 'pflege';
   return null;
@@ -80,8 +79,8 @@ export function fremd(s: Stand, f: Feld): { frucht: FruchtId; g: number; stufe: 
 }
 export const erntemenge = (s: Stand, f: Feld) => ha(s, f) * frucht(f).ertrag * ertragFaktor(s, f);
 
-const TUT: Record<ArbeitId, string> = { stroh: 'Stroh wird gepresst', boden: 'Boden wird bearbeitet', saat: 'wird gesät', walzen: 'wird gewalzt', duengen: 'wird gedüngt', pflege: 'wird gepflegt', mahd: 'wird gemäht', ernte: 'wird gedroschen' };
-const WARTET: Record<ArbeitId, string> = { stroh: 'Stroh liegt bereit', boden: 'wartet auf Bearbeitung', saat: 'wartet auf Aussaat', walzen: 'wartet auf die Walze', duengen: 'wartet auf Dünger', pflege: 'wartet auf Pflege', mahd: 'wartet auf den Schnitt', ernte: 'reif, wartet auf Ernte' };
+const TUT: Record<ArbeitId, string> = { stroh: 'Stroh wird gepresst', boden: 'Boden wird bearbeitet', saat: 'wird gesät', duengen: 'wird gedüngt', pflege: 'wird gepflegt', mahd: 'wird gemäht', ernte: 'wird gedroschen' };
+const WARTET: Record<ArbeitId, string> = { stroh: 'Stroh liegt bereit', boden: 'wartet auf Bearbeitung', saat: 'wartet auf Aussaat', duengen: 'wartet auf Dünger', pflege: 'wartet auf Pflege', mahd: 'wartet auf den Schnitt', ernte: 'reif, wartet auf Ernte' };
 const monatVon = (t: number) => MONATE[Math.floor(jahrTag(t) / 30)];
 export interface Kurzstatus { frucht: string; text: string; anteil: number; art: 'arbeit' | 'wartet' | 'waechst' | 'ruht' }
 /** Das Wichtigste zu einem eigenen Feld in zwei kurzen Zeilen, für das Schild auf der Karte. */
