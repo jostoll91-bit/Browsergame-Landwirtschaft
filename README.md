@@ -2,6 +2,8 @@
 
 Ruhiges Idle-Spiel über einen Bauernhof, im Browser. Die Mannschaft arbeitet von allein. Du kaufst Maschinen, planst Fruchtfolgen, baust den Hof aus und schaust zu. Es gibt keine Fristen und kein Spielende.
 
+https://jostoll91-bit.github.io/Browsergame-Landwirtschaft/
+
 **Stand: 1.0.0-rc.1.** Alles aus dem Fahrplan ist gebaut. Für die 1.0 fehlen noch Spieltests mit echten Menschen, siehe [docs/spieltest.md](docs/spieltest.md).
 
 ## Starten
