@@ -46,5 +46,5 @@ export interface Stand {
   gebraucht: Angebot[]; angebote: Vertrag[]; vertraege: Vertrag[]; erfuellt: number;
   regen: number; wetterBis: number; jahrgang: number; jahrArt: JahrArt; ereignis: string | null; ereignisAb: number; gehabt: string[];
   bilanz: Bilanz; jahre: Jahr[]; chronik: (Eintrag & { gen: number })[]; ziele: Record<string, number>; stau: Record<string, number>; log: Meldung[]; naechsteVerteilung: number;
-  zaehler: Record<string, number>; medaille: string; stufe: number; stufeNeu: boolean; stufeSeit: number; stumm: Record<string, number>; vorteile: string[]; besucht: KartenId[];
+  zaehler: Record<string, number>; medaille: string; stufe: number; stufeNeu: boolean; stufeSeit: number; stumm: Record<string, number>; zielRuhe: number; zielReif: boolean; vorteile: string[]; besucht: KartenId[];
 }

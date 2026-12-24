@@ -6,7 +6,7 @@ import { bodenSchnitt, eigene, euro, flaeche, ha, istBio, jahrTag, melde, ort, z
 import { abstand, bauStufe, bauWert, baue, fixkosten, nimmFeld, stelleEin } from './betrieb.ts';
 import { freieLeute, geraeteFuer, gespann, lohnsatz } from './arbeit.ts';
 import { hat, kaufe, kaufeGebraucht, leistung, maxPs, mitArt, nameVon, nurGebraucht, typ, ueberhole, ueberholKosten } from './maschinen.ts';
-import { bauFrei, frei, modellFrei } from './stufen.ts';
+import { bauFrei, frei, modellFrei, naechsteStufe } from './stufen.ts';
 
 /** titel = was ist los, warum = was es ausmacht, was = konkreter Gegenstand, nutzen = was er bringt, warten = was passiert, wenn man nichts tut. */
 export interface Vorschlag { id: string; titel: string; warum: string; was?: { typ?: string; n: string }; nutzen: string; warten: string; knopf: string; kosten: number; ort: string; art?: Art; tu?: () => boolean }
@@ -105,3 +105,27 @@ export function verwalterMonat(s: Stand) {
   if (!s.regeln.verwalter) return; const v = vorschlag(s);
   if (v?.tu && v.kosten <= s.regeln.limit && s.geld - v.kosten >= polster(s) && v.tu()) melde(s, `Verwalter: ${v.was?.n || v.titel}${v.kosten ? ` für ${euro(v.kosten)}` : ''}.`, 'gut');
 }
+
+// ---------------- Der Weg zur nächsten Hofstufe ----------------
+export interface Zielschritt { text: string; knopf: string; kosten: number; ort: 'felder' | 'maschinen' | 'hof'; reicht: boolean }
+/** Der günstigste nächste Schritt zum Stufenziel. null = gerade ist nur Abwarten nötig. */
+export function zielSchritt(s: Stand): Zielschritt | null {
+  if (!naechsteStufe(s)) return null; const luft = s.geld - polster(s);
+  const fertig = (n: string, kosten: number, knopf: string, ort: Zielschritt['ort']): Zielschritt => ({ kosten, knopf, ort, reicht: kosten <= luft, text: kosten <= luft ? `Dafür reicht das Geld jetzt: ${n} für ${euro(kosten)}.` : s.geld < kosten ? `Am günstigsten: ${n} für ${euro(kosten)}. Es fehlen noch ${euro(kosten - s.geld)}.` : `Am günstigsten: ${n} für ${euro(kosten)}. Danach wäre das Konto bis zur Ernte knapp.` });
+  if (s.stufe === 2 || s.stufe === 5 || s.stufe === 7) {
+    if (s.stufe === 2 && s.felder.filter(f => f.besitz).length > 4) return null;
+    const f = s.felder.filter(q => !q.besitz).sort((a, b) => abstand(s, a) - abstand(s, b))[0]; return f ? fertig(`${ort(s, f.id).n} pachten`, abstand(s, f), 'Zu den Feldern', 'felder') : null;
+  }
+  if (s.stufe === 3) {
+    if (s.maschinen.some(m => MASCHINEN[m.typ].art === 'drescher')) return null;
+    const l = [...s.gebraucht.filter(a => MASCHINEN[a.typ].art === 'drescher').map(a => [`${MASCHINEN[a.typ].n} (gebraucht)`, a.preis] as const), ...(nurGebraucht(s) ? [] : Object.entries(MASCHINEN).filter(([k, d]) => d.art === 'drescher' && !d.nurAlt && modellFrei(s, k)).map(([, d]) => [d.n, d.preis] as const))].sort((a, b) => a[1] - b[1])[0];
+    return l ? fertig(l[0], l[1], 'Mähdrescher ansehen', 'maschinen') : null;
+  }
+  if (s.stufe === 4 || s.stufe === 6) {
+    const g = (Object.keys(GEBAEUDE) as GebaeudeId[]).filter(k => bauFrei(s, k) && !s.gebaeude[k]).sort((a, b) => GEBAEUDE[a].stufen[0].preis - GEBAEUDE[b].stufen[0].preis)[0]; return g ? fertig(GEBAEUDE[g].n, GEBAEUDE[g].stufen[0].preis, 'Zum Baumenü', 'hof') : null;
+  }
+  return null;
+}
+/** Das Ziel meldet sich nur, wenn es etwas Neues zu sagen gibt: Das Geld reicht jetzt, oder ein Jahr ist vergangen. */
+export const zielZeigen = (s: Stand) => !!naechsteStufe(s) && (s.t >= s.zielRuhe || (!s.zielReif && !!zielSchritt(s)?.reicht));
+export const zielWeg = (s: Stand) => { s.zielRuhe = s.t + 360; s.zielReif = !!zielSchritt(s)?.reicht; };

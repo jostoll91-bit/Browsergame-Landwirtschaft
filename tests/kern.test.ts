@@ -112,3 +112,10 @@ test('ein wartendes Feld erklärt sich, und „So lassen“ gilt ein Jahr', () =
   const s = neu(3); s.lohn.rest = false; s.maschinen = s.maschinen.filter(m => K.typ(m).art !== 'pflege'); let w = null; for (let i = 0; i < 90 && !w; i++) { K.vergehe(s, 1); for (const f of K.eigene(s)) if (f.offen === 'duengen' || f.offen === 'pflege') w = K.warum(s, f); } assert.ok(w); assert.match(w!.grund, /kein eigenes Gerät/); assert.match(w!.folge, /%/); assert.ok(w!.dann);
   s.geld = 3e5; const v = K.vorschlag(s)!; assert.ok(v); K.legeWeg(s, v.id); assert.notEqual(K.vorschlag(s)?.id, v.id); s.t += 361; assert.ok(!(s.stumm[v.id] > s.t));
 });
+test('das Stufenziel meldet sich nur, wenn das Geld reicht oder ein Jahr vergangen ist', () => {
+  const s = frisch(4); s.stufe = 6; s.gebaeude.solar = 1; s.geld = 5000; assert.ok(K.zielZeigen(s)); const z = K.zielSchritt(s)!; assert.equal(z.ort, 'hof'); assert.ok(!z.reicht); assert.match(z.text, /Hofladen für 32\.000 €.*fehlen noch 27\.000 €/);
+  K.zielWeg(s); assert.ok(!K.zielZeigen(s)); s.t += 200; assert.ok(!K.zielZeigen(s), 'ohne Geld bleibt es still');
+  s.geld = 4e5; assert.ok(K.zielSchritt(s)!.reicht); assert.ok(K.zielZeigen(s), 'sobald das Geld reicht, einmal melden'); K.zielWeg(s); s.t += 300; assert.ok(!K.zielZeigen(s), 'danach nicht wieder drängen'); s.t += 61; assert.ok(K.zielZeigen(s), 'nach einem Jahr wieder');
+  for (let i = 1; i <= 7; i++) { s.stufe = i; const q = K.zielSchritt(s); if (i === 1) assert.equal(q, null); else if (q) assert.ok(q.kosten > 0 && q.text.includes('€')); } s.stufe = 8; assert.ok(!K.zielZeigen(s));
+  const alt = JSON.parse(JSON.stringify(s)); delete alt.zielRuhe; delete alt.zielReif; assert.equal(K.lade(alt)!.zielRuhe, 0);
+});

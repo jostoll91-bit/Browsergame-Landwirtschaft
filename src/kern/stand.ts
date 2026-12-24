@@ -27,7 +27,7 @@ export function neuesSpiel(o: { saatgut?: number; karte?: KartenId; szenario?: s
     leute: [], felder: [], maschinen: [], jobs: [], neben: [], nebenNaechste: a.tag + 60, gebaeude: { lager: 0, stall: 0, solar: 0, werkstatt: 0, laden: 0, biogas: 0 }, haltung: 'stall', sortiment: [], bio: { status: 'nein', seit: 0 },
     lager: alleFruechte(0), markt: alleFruechte(1), verkauf: 'sofort', regeln: { preis: {}, reserve: 10000, tilgen: false, verwalter: false, limit: 15000 }, lohn: { ernte: true, rest: true }, lohnarbeit: true, nebenarbeit: true,
     gebraucht: [], angebote: [], vertraege: [], erfuellt: 0, regen: 0, wetterBis: a.tag + 9, jahrgang: 1, jahrArt: 'normal', ereignis: null, ereignisAb: a.tag + 110, gehabt: [],
-    bilanz: { ein: {}, aus: {} }, jahre: [], chronik: [], ziele: {}, stau: {}, log: [], naechsteVerteilung: 0, zaehler: {}, medaille: '', stufe: 1, stufeNeu: false, stufeSeit: -999, stumm: {}, vorteile: [], besucht: [k],
+    bilanz: { ein: {}, aus: {} }, jahre: [], chronik: [], ziele: {}, stau: {}, log: [], naechsteVerteilung: 0, zaehler: {}, medaille: '', stufe: 1, stufeNeu: false, stufeSeit: -999, stumm: {}, zielRuhe: 0, zielReif: false, vorteile: [], besucht: [k],
   };
   s.leute.push(neuePerson(s, true), neuePerson(s, true));
   karte(s).felder.forEach((q, i) => { const f = leeresFeld(s, q.id, i); if (q.start) { f.besitz = 'kauf'; f.boden = KARTEN[k].boden; f.folge = [...q.start]; } s.felder.push(f); });

@@ -4,7 +4,7 @@ Ruhiges Idle-Spiel über einen Bauernhof, im Browser. Die Mannschaft arbeitet vo
 
 https://jostoll91-bit.github.io/Browsergame-Landwirtschaft/
 
-**Stand: 1.0.0-rc.3.** Alles aus dem Fahrplan ist gebaut. Für die 1.0 fehlen noch Spieltests mit echten Menschen, siehe [docs/spieltest.md](docs/spieltest.md).
+**Stand: 1.0.0-rc.4.** Alles aus dem Fahrplan ist gebaut. Für die 1.0 fehlen noch Spieltests mit echten Menschen, siehe [docs/spieltest.md](docs/spieltest.md).
 
 ## Starten
 
