@@ -14,9 +14,11 @@ export const STUFEN: Stufe[] = [
   { n: 'Tiere', neu: 'Kühe bringen jeden Monat Geld. Sie fressen Kleegras, das ein Transportwagen birgt. Teure Maschinen kannst du jetzt auch teilen oder leasen.', ort: 'hof', ziel: '90 Hektar bewirtschaften', stand: s => [flaeche(s), 90] },
   { n: 'Direkt verkaufen', neu: 'Ein Hofladen verarbeitet deine Ernte, und Kunden bieten Lieferverträge an. Beides läuft besser mit gutem Ruf.', ort: 'hof', ziel: 'Drei verschiedene Gebäude errichten', stand: s => [Object.values(s.gebaeude).filter(Boolean).length, 3] },
   { n: 'Große Technik', neu: 'Rüben, Kartoffeln und der Roder kommen dazu, außerdem die größten Maschinen und eine Biogasanlage.', ort: 'maschinen', ziel: '120 Hektar bewirtschaften', stand: s => [flaeche(s), 120] },
-  { n: 'Meisterhof', neu: 'Alles ist offen: Bio-Betrieb, Dauerregeln mit Verwalter und die Übergabe an die nächste Generation.', ort: 'ziele', ziel: '', stand: () => [0, 1] },
+  { n: 'Meisterhof', neu: 'Alles ist offen: Bio-Betrieb, Dauerregeln mit Verwalter und die Übergabe an die nächste Generation.', ort: 'ziele', ziel: '160 Hektar bewirtschaften', stand: s => [flaeche(s), 160] },
+  { n: 'Über den Bach', neu: 'Die Gemarkung kann wachsen: Kaufe das Land jenseits des Bachs mit sechs neuen Feldern. Und wer Geld übrig hat, kann dem Dorf etwas schenken, zum Beispiel eine Windmühle.', ort: 'felder', ziel: 'Drei Felder jenseits des Bachs bewirtschaften', stand: s => [s.felder.filter(f => f.besitz && f.id[0] === 'j' && f.id.length === 2).length, 3] },
+  { n: 'Gutshof', neu: 'Das alte Gut im Süden steht zum Verkauf: sechs weitere Felder und eine zweite Halle für deine Maschinen.', ort: 'felder', ziel: '', stand: () => [0, 1] },
 ];
-const AB = { pacht: 2, gebraucht: 2, ereignis: 2, drescher: 3, leute: 3, lohnarbeit: 3, buero: 4, gebaeude: 4, teilen: 5, wagen: 5, zweige: 5, vertrag: 6, roder: 7, bio: 8, regeln: 8, uebergabe: 8 } as const;
+const AB = { pacht: 2, gebraucht: 2, ereignis: 2, drescher: 3, leute: 3, lohnarbeit: 3, buero: 4, gebaeude: 4, teilen: 5, wagen: 5, zweige: 5, vertrag: 6, roder: 7, bio: 8, regeln: 8, uebergabe: 8, bach: 9, projekte: 9, gutshof: 10 } as const;
 export type Thema = keyof typeof AB;
 export const frei = (s: Stand, t: Thema) => s.stufe >= AB[t];
 const FRUCHT_AB: Partial<Record<FruchtId, number>> = { mais: 4, klee: 5, ruebe: 7, kartoffel: 7 }, BAU_AB: Record<GebaeudeId, number> = { lager: 4, werkstatt: 4, solar: 4, stall: 5, laden: 6, biogas: 7 };

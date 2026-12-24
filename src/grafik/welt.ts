@@ -1,5 +1,5 @@
 // Landschaft, Hof, Dorf, Tiere, Menschen und Verkehr.
-import { DORF, GRAS, H, WALD, WEIDE_R, hash, ix, type Karte, B, WASSER } from '../karte.ts';
+import { DORF, GRAS, WALD, WEIDE_R, hash, ix, type Karte, type Rechteck, WASSER } from '../karte.ts';
 import * as K from '../kern/index.ts';
 import type { Stand } from '../typen.ts';
 import type { Objekt } from './felder.ts';
@@ -31,9 +31,9 @@ export function haus(x: number, y: number, w: number, d: number, h: number, rh: 
 export interface Baum { x: number; y: number; s: number; nadel?: boolean; busch?: boolean; obst?: boolean; v: number }
 const wald: Partial<Record<string, Baum[]>> = {};
 export function baeume(k: Karte): Baum[] {
-  return wald[k.id] ??= (() => {
+  return wald[k.id + k.land] ??= (() => {
     const l: Baum[] = [], berg = k.id === 'bergland' ? 0.72 : 0.5;
-    for (let y = 0; y < H; y++) for (let x = 0; x < B; x++) {
+    for (let y = 0; y < k.h; y++) for (let x = 0; x < k.b; x++) {
       const t = k.T[ix(x, y)], h = hash(x, y, 1);
       if (t === WALD) for (let i = 0; i < (h < 0.55 ? 2 : 1); i++) l.push({ x: x + 0.2 + hash(x, y, 5 + i) * 0.6, y: y + 0.2 + hash(x, y, 8 + i) * 0.6, s: 0.85 + hash(x, y, 11 + i) * 0.5, nadel: hash(x, y, 14 + i) < berg, v: hash(x, y, 17 + i) });
       else if (t === GRAS && h < (k.id === 'marsch' ? 0.05 : 0.12)) l.push({ x: x + 0.5, y: y + 0.5, s: h < 0.06 ? 0.7 + h * 5 : 0.6, busch: h >= 0.06, v: hash(x, y, 20) });
@@ -72,10 +72,10 @@ function reh(x: number, y: number, i: number) { const [a, b] = iso(x, y), k = si
 function storch(a: number, b: number, fliegt: boolean) { if (fliegt) { const w = Math.sin(bild.jetzt / 260) * 5; vieleck('#fbfbf7', a - 5, b, a + 5, b - 1, a + 5, b + 1.5, a - 5, b + 2); vieleck('#fbfbf7', a - 1, b, a + 3, b, a - 1, b - 9 - w); vieleck('#2e2622', a - 1, b - 5 - w * 0.6, a + 1.6, b - 4 - w * 0.5, a - 2, b - 11 - w); linie('#e0502f', 1.2, a + 5, b, a + 10, b + 0.6); return; } linie('#e0502f', 1, a - 0.6, b, a - 0.6, b - 6); linie('#e0502f', 1, a + 1, b, a + 1, b - 6); kreis('#fbfbf7', a, b - 9, 3.6, 2.6); kreis('#2e2622', a - 2.6, b - 8.4, 2, 1.2); linie('#fbfbf7', 1.6, a + 2.4, b - 10, a + 3.4, b - 15); kreis('#fbfbf7', a + 3.6, b - 16, 1.6); linie('#e0502f', 1.3, a + 4.6, b - 16, a + 9, b - 14.6); }
 
 // ---------------- Verkehr ----------------
-export function verkehr(o: Objekt[], stop: boolean) {
+export function verkehr(k: Karte, o: Objekt[], stop: boolean) {
   if (sicht.ruhig) return;
   ([['#e9e4d6', 5200, 0, 1], ['#3f7fb3', 7900, 1, -1], ['#d9a02c', 9700, 0, -1], ['#8b4f8f', 12800, 1, 1]] as [string, number, number, number][]).forEach(([f, tempo, quer, r], i) => {
-    const u = ((bild.jetzt / tempo * 4 + i * 11) % (H + 14)) - 7, p = r > 0 ? u : H - 1 - u; if (p < 0 || p > H - 1) return;
+    const L = quer ? k.b : k.h, u = ((bild.jetzt / tempo * 4 + i * 11) % (L + 14)) - 7, p = r > 0 ? u : L - 1 - u; if (p < 0 || p > L - 1) return;
     const v = 16 + ((r > 0) === !quer ? 0.7 : 0.3); auto(o, quer ? p : v, quer ? v : p, !!quer, f);
   });
   if (stop) for (let i = 0; i < 2; i++) auto(o, 16.98 + i * 0.5, 22.86, false, ['#c8553d', '#5a8f9a'][i]);
@@ -113,6 +113,48 @@ export function dorf(k: Karte, o: Objekt[]) {
   if (marsch) o.push([24.2 + 13.2 - 30, () => leuchtturm(3.4, 3.6)]);
 }
 function leuchtturm(x: number, y: number) { const [a, b] = iso(x, y); boden(a + 8, b + 3, 16, 6); for (let i = 0; i < 5; i++) { const u = 9 - i * 1.1, v = 9 - (i + 1) * 1.1; vieleck(i % 2 ? '#f6f3ea' : '#c8402b', a - u, b - i * 15, a + u, b - i * 15, a + v, b - i * 15 - 15, a - v, b - i * 15 - 15); vieleck('rgba(20,16,12,.16)', a, b - i * 15, a + u, b - i * 15, a + v, b - i * 15 - 15, a, b - i * 15 - 15); } vieleck('#ffe08a', a - 3.5, b - 75, a + 3.5, b - 75, a + 3.5, b - 83, a - 3.5, b - 83); vieleck('#3a4650', a - 5, b - 83, a + 5, b - 83, a, b - 90); if (abend()) lichter.push([a, b - 79, 70]); }
+
+// ---------------- Dorfprojekte und altes Gut ----------------
+export function projekte(s: Stand, k: Karte, o: Objekt[], P: Palette) {
+  const ruhe = sicht.ruhig, t = bild.jetzt, sommer = bild.zeit === 1, winter = bild.zeit === 3;
+  for (const id of s.projekte) {
+    const ort = k.orte[id];
+    if (id === 'allee') {
+      const reihe: [number, number][] = []; for (let y = 25.4; y < k.h - 0.5; y += 1.25) reihe.push([15.86, y], [17.14, y]); for (let x = k.b - 0.7; x > 24.5; x -= 1.25) reihe.push([x, 15.86]);
+      reihe.forEach(([x, y], i) => { if (k.T[ix(Math.floor(x), Math.floor(y))] !== WASSER && zuSehen(...iso(x, y))) o.push([x + y, () => baum({ x, y, s: 0.62, v: hash(i, 21) }, P)]); }); continue;
+    }
+    if (!ort) continue; const [x, y] = ort;
+    if (id === 'muehle') o.push([x + y + 2, () => windmuehle(x + 1, y + 1)]);
+    if (id === 'turm') o.push([x + y + 2, () => turm(x + 1, y + 1)]);
+    if (id === 'freibad') {
+      o.push([x + y + 0.2, () => { quader(x, y, x + 2, y + 2, 0, 1.5, winter ? '#dfe5e6' : '#d9cdb4'); vieleck(winter ? '#cfe0e8' : '#4fb4d8', ...iso(x + 0.25, y + 0.3, 2), ...iso(x + 1.75, y + 0.3, 2), ...iso(x + 1.75, y + 1.35, 2), ...iso(x + 0.25, y + 1.35, 2)); for (const v of [0.65, 1]) linie('rgba(255,255,255,.7)', 1, ...iso(x + 0.3, y + v, 2), ...iso(x + 1.7, y + v, 2)); if (!winter && !ruhe) for (let i = 0; i < 3; i++) { const [a, b] = iso(x + 0.5 + i * 0.4 + Math.sin(t / 1800 + i) * 0.12, y + 0.8, 3); kreis('#e8bf98', a, b, 1.7); } }]);
+      o.push([x + y + 3, () => { if (winter) return; [[0.35, '#e2493a'], [0.95, '#f2c230'], [1.55, '#3f8fc0']].forEach(([u, f]) => { const [a, b] = iso(x + (u as number), y + 1.72); linie('#8a6742', 1.2, a, b, a, b - 14); vieleck(f as string, a - 8, b - 12, a + 8, b - 12, a, b - 18); }); }]);
+    }
+    if (id === 'spielplatz') {
+      o.push([x + y + 0.2, () => vieleck(winter ? '#e6e8e6' : '#e0c98f', ...iso(x + 0.1, y + 0.1), ...iso(x + 1.9, y + 0.1), ...iso(x + 1.9, y + 1.9), ...iso(x + 0.1, y + 1.9))]);
+      o.push([x + y + 1.6, () => { const [a, b] = iso(x + 0.6, y + 0.8); linie('#3f6d8c', 1.6, a - 5, b, a - 5, b - 20); linie('#3f6d8c', 1.6, a + 3, b + 2, a + 3, b - 18); for (let i = 1; i < 5; i++) linie('#3f6d8c', 1, a - 5, b - i * 4, a + 3, b + 2 - i * 4); vieleck('#e2493a', a - 5, b - 19, a + 3, b - 17, a + 24, b + 3, a + 17, b + 5); }]);
+      o.push([x + y + 2.8, () => { const [a, b] = iso(x + 1.35, y + 1.25), w = ruhe ? 0 : Math.sin(t / 420) * 6; linie('#a5632f', 2, a - 14, b, a - 9, b - 22); linie('#a5632f', 2, a - 4, b + 3, a - 9, b - 22); linie('#a5632f', 2, a + 12, b + 7, a + 11, b - 15); linie('#a5632f', 2, a - 9, b - 22, a + 11, b - 15); linie('#5a5a5a', 0.9, a, b - 19, a + w, b - 3); linie('#5a5a5a', 0.9, a + 4, b - 17, a + 4 + w, b - 1); vieleck('#f2c230', a - 1 + w, b - 4, a + 5 + w, b - 2, a + 5 + w, b, a - 1 + w, b - 2); if (!abend() && !winter) kreis('#c8553d', a + 2 + w, b - 7, 2.6, 3.4); }]);
+      if (!abend()) for (let i = 0; i < (sommer ? 3 : 2); i++) { const u = x + 0.5 + i * 0.5, v = y + 1.75; o.push([u + v, () => mensch(u, v, i + 1, false)]); }
+    }
+  }
+}
+function windmuehle(x: number, y: number) {
+  const [a, b] = iso(x, y), h = 62, w = sicht.ruhig ? 0.5 : bild.jetzt / 2600; boden(a + 14, b + 4, 30, 11);
+  vieleck('#efe6d2', a - 19, b, a, b + 8, a, b - h, a - 11, b - h); vieleck('#cdbfa4', a, b + 8, a + 19, b, a + 11, b - h, a, b - h); vieleck('#6d4a30', a - 12, b + 3, a - 6, b + 5.5, a - 6, b - 12, a - 12, b - 14); for (const z of [26, 42]) vieleck(abend() ? '#ffd779' : '#5b7f92', a - 10, b - z, a - 5, b - z + 2, a - 5, b - z - 6, a - 10, b - z - 8);
+  vieleck('#7a3f2e', a - 14, b - h, a + 14, b - h, a + 5, b - h - 15, a - 6, b - h - 15); const c = bild.c; c.save(); c.translate(a - 5, b - h - 3);
+  for (let i = 0; i < 4; i++) { c.save(); c.rotate(w + i * Math.PI / 2); linie('#5a4030', 2.4, 0, 0, 0, -44); vieleck('rgba(250,244,228,.92)', 1, -10, 10, -10, 10, -43, 1, -43); for (let q = 1; q < 5; q++) linie('rgba(90,64,48,.55)', 0.8, 1, -10 - q * 6.6, 10, -10 - q * 6.6); c.restore(); } kreis('#5a4030', 0, 0, 3.4); c.restore();
+  if (abend()) lichter.push([a, b - 20, 40]);
+}
+function turm(x: number, y: number) {
+  const [a, b] = iso(x, y), h = 92; boden(a + 14, b + 3, 26, 9); const holz = '#9a6f45';
+  for (const [u, v, o] of [[-15, -2, -7], [15, -2, 7], [0, 7, 0]] as const) linie(u > 0 ? '#7d5836' : holz, 3, a + u, b + v, a + o, b - h);
+  for (let i = 0; i < 5; i++) { const z = i * 18, r = 15 - i * 1.6; linie('#b98b5c', 1.6, a - r, b - z - 2, a, b - z + 6 - i, a + r, b - z - 2); linie('#b98b5c', 1.1, a - r, b - z - 2, a, b - z - 14); linie('#7d5836', 1.1, a, b - z + 5 - i, a + r - 2, b - z - 20); }
+  vieleck('#b98b5c', a - 13, b - h, a, b - h + 7, a + 13, b - h, a, b - h - 7); vieleck('#8a6742', a - 13, b - h, a, b - h + 7, a, b - h - 2, a - 13, b - h - 9); vieleck('#735334', a, b - h + 7, a + 13, b - h, a + 13, b - h - 9, a, b - h - 2); for (const u of [-11, 11]) linie(holz, 1.6, a + u, b - h - 8, a + u, b - h - 20); vieleck('#b5523a', a - 17, b - h - 18, a, b - h - 10, a, b - h - 33); vieleck('#8f3f2d', a, b - h - 10, a + 17, b - h - 18, a, b - h - 33); if (!abend()) { bild.c.save(); bild.c.translate(0, -h + 2); mensch(x, y, 2, false); bild.c.restore(); }
+}
+export function gutshof([x, y]: Rechteck, o: Objekt[]) {
+  o.push([x + y + 2.4, () => haus(x + 0.35, y + 0.3, 2.5, 1.2, 24, 18, '#f0dfb8', '#5d6f7a', { kamin: true })]);
+  o.push([x + y + 5, () => haus(x + 3.5, y + 0.35, 3.1, 1.35, 20, 14, '#b8694c', '#6d4b42', { tore: 4, torFarbe: '#3f5b4c' })]);
+}
 
 /** Baustellen der Nebenarbeiten: Holzstapel, Heuhaufen, Schotter. */
 export function neben(s: Stand, o: Objekt[]) {

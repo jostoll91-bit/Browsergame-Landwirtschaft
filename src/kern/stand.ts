@@ -1,6 +1,6 @@
 // Neuer Hof, Zeitablauf, Nachholen, Hofübergabe, Laden und Übernahme alter Spielstände.
 import { MASCHINEN, NACHFOLGER, STARTPARK } from '../daten/maschinen.ts';
-import { FRUECHTE, JAHRE, KARTEN, SPIEL } from '../daten/spiel.ts';
+import { FRUECHTE, JAHRE, KARTEN, LAND, SPIEL } from '../daten/spiel.ts';
 import { karte } from '../karte.ts';
 import type { Feld, FruchtId, KartenId, Maschine, Stand } from '../typen.ts';
 import { buche, chronik, eigene, euro, flaeche, jahr, jahrTag, klemm, melde, zufall } from './basis.ts';
@@ -25,9 +25,9 @@ export function neuesSpiel(o: { saatgut?: number; karte?: KartenId; szenario?: s
   const s: Stand = {
     v: VERSION, karte: k, szenario: sz, saatgut: o.saatgut ?? (Math.random() * 1e9) | 0, t: a.tag, beginn: 0, gen: 1, geld: a.geld, kredit: a.kredit, tilgung: SPIEL.tilgung, lfd: 0, ruf: 20,
     leute: [], felder: [], maschinen: [], jobs: [], neben: [], nebenNaechste: a.tag + 60, gebaeude: { lager: 0, stall: 0, solar: 0, werkstatt: 0, laden: 0, biogas: 0 }, haltung: 'stall', sortiment: [], bio: { status: 'nein', seit: 0 },
-    lager: alleFruechte(0), markt: alleFruechte(1), verkauf: 'sofort', regeln: { preis: {}, reserve: 10000, tilgen: false, verwalter: false, limit: 15000 }, lohn: { ernte: true, rest: true }, lohnarbeit: true, nebenarbeit: true,
+    lager: alleFruechte(0), markt: alleFruechte(1), satt: alleFruechte(0), verkauf: 'sofort', regeln: { preis: {}, reserve: 10000, tilgen: false, verwalter: false, limit: 15000 }, lohn: { ernte: true, rest: true }, lohnarbeit: true, nebenarbeit: true,
     gebraucht: [], angebote: [], vertraege: [], erfuellt: 0, regen: 0, wetterBis: a.tag + 9, jahrgang: 1, jahrArt: 'normal', ereignis: null, ereignisAb: a.tag + 110, gehabt: [],
-    bilanz: { ein: {}, aus: {} }, jahre: [], chronik: [], ziele: {}, stau: {}, log: [], naechsteVerteilung: 0, zaehler: {}, medaille: '', stufe: 1, stufeNeu: false, stufeSeit: -999, stumm: {}, zielRuhe: 0, zielReif: false, vorteile: [], besucht: [k],
+    bilanz: { ein: {}, aus: {} }, jahre: [], chronik: [], ziele: {}, stau: {}, log: [], naechsteVerteilung: 0, zaehler: {}, medaille: '', stufe: 1, stufeNeu: false, stufeSeit: -999, stumm: {}, zielRuhe: 0, zielReif: false, land: 0, projekte: [], rueck: true, rueckAb: 0, schlag: null, schlaege: [], milchBis: 0, vorteile: [], besucht: [k],
   };
   s.leute.push(neuePerson(s, true), neuePerson(s, true));
   karte(s).felder.forEach((q, i) => { const f = leeresFeld(s, q.id, i); if (q.start) { f.besitz = 'kauf'; f.boden = KARTEN[k].boden; f.folge = [...q.start]; } s.felder.push(f); });
@@ -42,6 +42,15 @@ export function neuesSpiel(o: { saatgut?: number; karte?: KartenId; szenario?: s
   for (const [t, z, alter, eig] of STARTPARK) stelleHin(s, t, z, 'kauf', { bj: 1 - alter, std: alter * 420, eig: [...eig], buch: [{ t: s.t, text: 'Gehört seit jeher zum Hof.' }] });
   for (let i = 0; i < 4; i++) s.gebraucht.push(neuesAngebot(s)); vertragsMonat(s);
   melde(s, 'Willkommen auf dem Hof. Deine Mannschaft fängt schon an.', 'gut'); chronik(s, 'Den Hof übernommen.'); return s;
+}
+
+// ---------------- Neues Land ----------------
+/** Die nächste Erweiterung, die auf dieser Stufe zu haben ist. */
+export const neuesLand = (s: Stand) => (s.land === 0 && frei(s, 'bach')) || (s.land === 1 && frei(s, 'gutshof')) ? LAND[s.land] : null;
+function ergaenzeFelder(s: Stand) { karte(s).felder.forEach((q, i) => { if (!s.felder.some(f => f.id === q.id)) s.felder.push(leeresFeld(s, q.id, i)); }); }
+export function kaufeLand(s: Stand) {
+  const l = neuesLand(s); if (!l || s.geld < l.preis) return false;
+  buche(s, 'Neues Land', -l.preis); s.land++; ergaenzeFelder(s); melde(s, `${l.n} gehört jetzt zur Gemarkung. Sechs neue Felder sind zu haben.`, 'ziel'); chronik(s, `Neues Land erschlossen: ${l.n}.`); pruefeZiele(s); return true;
 }
 
 /** Ein Schritt von dt Tagen (höchstens ein halber Tag). */
@@ -76,7 +85,7 @@ export function uebergib(s: Stand, vorteil: string, zielKarte: KartenId): Stand 
   // Die Zeit läuft weiter: gleicher Tag im Jahr, neuer Hof
   const versatz = Math.ceil((s.t - n.t) / 360) * 360; n.t += versatz; n.beginn = Math.floor(n.t / 360) * 360; n.wetterBis += versatz; n.ereignisAb += versatz; n.nebenNaechste += versatz;
   for (const f of n.felder) { f.saat += versatz; f.reif += versatz; f.schnitt += versatz; f.abgeerntet += versatz; f.fremdAb += versatz; f.fremdBoden += versatz; } for (const a of n.gebraucht) { a.seit += versatz; a.bj += versatz / 360; } for (const a of n.angebote) a.seit += versatz; for (const m of n.maschinen) m.bj += versatz / 360;
-  n.gen = s.gen + 1; n.vorteile = v; n.ziele = s.ziele; n.jahre = s.jahre; n.chronik = s.chronik; n.zaehler = s.zaehler; n.erfuellt = s.erfuellt; n.gehabt = s.gehabt; n.regeln = s.regeln; n.stufe = Math.max(n.stufe, s.stufe); n.stumm = {}; n.besucht = [...new Set([...s.besucht, zielKarte])]; n.log = []; n.lfd = Math.max(n.lfd, s.lfd) + 100;
+  n.gen = s.gen + 1; n.vorteile = v; n.ziele = s.ziele; n.jahre = s.jahre; n.chronik = s.chronik; n.zaehler = s.zaehler; n.erfuellt = s.erfuellt; n.gehabt = s.gehabt; n.regeln = s.regeln; n.stufe = Math.max(n.stufe, s.stufe); n.stumm = {}; n.rueck = s.rueck; n.besucht = [...new Set([...s.besucht, zielKarte])]; n.log = []; n.lfd = Math.max(n.lfd, s.lfd) + 100;
   const mal = (k: string) => v.filter(x => x === k).length;
   n.geld += 60000 * mal('kapital'); if (mal('ruf')) n.ruf = Math.min(100, 65 + 10 * (mal('ruf') - 1)); for (const f of n.felder) f.boden = klemm(f.boden + 10 * mal('boden'), 30, 95);
   if (vorteil === 'leute') n.leute = s.leute.map(p => ({ ...p }));
@@ -92,7 +101,7 @@ export function lade(roh: unknown): Stand | null {
   if ((r.v !== VERSION && r.v !== 2) || !KARTEN[r.karte as KartenId]) return null;
   const s = { ...neuesSpiel({ karte: r.karte, saatgut: 1 }), ...r, v: VERSION } as Stand;
   if (r.v === 2) { vereinfache(s); stufeAusStand(s); }
-  s.maschinen = s.maschinen.filter(m => MASCHINEN[m.typ]); s.gebraucht = s.gebraucht.filter(m => MASCHINEN[m.typ]); s.jobs = s.jobs.filter(j => !j.m || s.maschinen.some(m => m.id === j.m)); return s;
+  s.maschinen = s.maschinen.filter(m => MASCHINEN[m.typ]); s.gebraucht = s.gebraucht.filter(m => MASCHINEN[m.typ]); s.jobs = s.jobs.filter(j => !j.m || s.maschinen.some(m => m.id === j.m)); s.land = klemm(Math.floor(s.land) || 0, 0, 2); ergaenzeFelder(s); s.felder = s.felder.filter(f => karte(s).feld[f.id]); return s;
 }
 /** Fassung 2 kannte 15 Maschinenarten. Vorhandene Maschinen werden zum Nachfolger; doppelte Kleingeräte werden erstattet. */
 function vereinfache(s: Stand) {

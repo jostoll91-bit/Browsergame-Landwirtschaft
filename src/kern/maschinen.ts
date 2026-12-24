@@ -1,7 +1,7 @@
 // Fuhrpark: Kauf, Gebrauchtmarkt, Leasing, Teilen, Wert, Überholung.
 import { EIGENHEITEN, FAHRBAR, HERKUNFT, MARKEN, MASCHINEN } from '../daten/maschinen.ts';
 import { SPIEL } from '../daten/spiel.ts';
-import { HOFPLATZ } from '../karte.ts';
+import { HOFPLATZ, karte } from '../karte.ts';
 import type { Angebot, Art, Eigenheit, Kaufart, Maschine, Modell, Stand } from '../typen.ts';
 import { buche, euro, jahr, klemm, melde, waehle, zaehle, zufall } from './basis.ts';
 import { frei, modellFrei } from './stufen.ts';
@@ -21,7 +21,8 @@ export const notiere = (s: Stand, m: Maschine, text: string) => { m.buch.unshift
 
 /** Fester Stellplatz je fahrbarer Maschine auf dem Hof. */
 export function platz(s: Stand, m: Maschine): [number, number] {
-  const r = s.maschinen.filter(fahrbar).indexOf(m);
+  const r = s.maschinen.filter(fahrbar).indexOf(m), g = m.gut ? karte(s).gut : null;
+  if (g) return [g.r[0] + 0.55 + (r % 5) * 1.05, g.r[1] + 2.6 + (Math.floor(r / 5) % 3) * 0.8];
   return [HOFPLATZ.x + 0.55 + (r % 4) * 1.05, HOFPLATZ.y + 3 + (Math.floor(r / 4) % 3) * 0.92 + Math.floor(r / 12) * 0.4];
 }
 export function stelleHin(s: Stand, t: string, zustand: number, art: Maschine['art'], o: Partial<Maschine> = {}) {

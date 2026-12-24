@@ -1,6 +1,6 @@
 # Fahrplan: Hof & Halm
 
-Stand: 24.12.2026, Version 1.0.0-rc.5
+Stand: 24.12.2026, Version 1.0.0-rc.6
 
 ## Etappen
 
@@ -15,7 +15,8 @@ Stand: 24.12.2026, Version 1.0.0-rc.5
 | 7. Markt und Ereignisse | Lieferverträge, 18 Ereignisse, gute und schlechte Jahre | fertig |
 | 8. Langzeitziel | drei Gegenden, Hofübergabe, fünf Spielarten, Chronik mit Bildern | fertig |
 | 9. Struktur und Übersicht | acht Hofstufen, sechs Maschinengruppen, verständlicher Rat, sichtbare Ereigniswirkung | fertig |
-| 10. Version 1.0 | Kriterien H1 bis H8 | sechs erfüllt, zwei brauchen Menschen |
+| 10. Spätes Spiel | Markt mit Gedächtnis, Kosten der Größe, Rückschläge, zwei Erweiterungen, Dorfprojekte (`konzept-spaetspiel.md`) | fertig |
+| 11. Version 1.0 | Kriterien H1 bis H8 | sechs erfüllt, zwei brauchen Menschen |
 
 ## Kriterien für 1.0
 
@@ -41,7 +42,6 @@ Nach etwa fünf gespielten Hofjahren mit den Hofstufen entscheiden: „Hof & Hal
 
 ## Ideen nach 1.0
 
-- Spätes Spiel gegen den Schneeballeffekt: Vorschlag in `konzept-spaetspiel.md`, wartet auf Entscheidung
 - Maschinen für Rüben und Kartoffeln genauer unterscheiden, etwa Vorratsroder und Reinigungslader
 - Schweine und Hühner als eigene Zweige
 - Weitere Gegenden, etwa Weinbau oder Alm

@@ -15,7 +15,7 @@ export const naechsterSchnitt = (ab: number) => { for (let j = Math.floor(ab / 3
 export const dauerKlee = (f: Feld) => f.folge.every(k => k === 'klee');
 export function feldFertig(s: Stand, f: Feld) {
   f.vor.unshift(f.frucht); f.vor.length = Math.min(f.vor.length, 3);
-  f.stufe = 'stoppel'; f.abgeerntet = s.t; f.erledigt = 0; f.summe = 0; f.fi = (f.fi + 1) % f.folge.length; waehleFrucht(s, f);
+  f.stufe = 'stoppel'; f.abgeerntet = s.t; f.erledigt = 0; f.summe = 0; f.schaden = 0; f.fi = (f.fi + 1) % f.folge.length; waehleFrucht(s, f);
 }
 export function setzeFolge(s: Stand, id: string, folge: FruchtId[]) {
   const f = feld(s, id); f.folge = folge.filter(k => FRUECHTE[k]).slice(0, 4);
@@ -44,7 +44,7 @@ export function ertragsFaktoren(s: Stand, f: Feld): [string, number][] {
   const c = frucht(f), bio = istBio(s);
   return [
     ['Boden', bodenFaktor(f)], ['Fruchtfolge', folgeFaktor(f)], ['Dünger', f.geduengt || !c.duenger || bio ? 1 : SPIEL.ohneDuenger], ['Pflege', f.gepflegt || !c.pf ? 1 : bio ? BIO.ohnePflege : SPIEL.ohnePflege],
-    ['späte Saat', 1 - Math.min(0.2, f.verspaetet * 0.006)], ['Gegend', KARTEN[s.karte].ertrag[f.frucht] ?? 1], ['Bio', bio ? BIO.ertrag : 1], ['Wetter', s.jahrgang],
+    ['späte Saat', 1 - Math.min(0.2, f.verspaetet * 0.006)], ['Gegend', KARTEN[s.karte].ertrag[f.frucht] ?? 1], ['Bio', bio ? BIO.ertrag : 1], ['Wetter', s.jahrgang], ['Wetterschaden', 1 - (f.schaden || 0)],
   ];
 }
 export const ertragFaktor = (s: Stand, f: Feld) => ertragsFaktoren(s, f).reduce((n, [, v]) => n * v, 1);

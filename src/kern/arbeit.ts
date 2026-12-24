@@ -1,7 +1,7 @@
 // Arbeitsvergabe und Bewegung: Die Mannschaft sucht sich ihre Aufgaben selbst.
 
 import { ARBEIT, FRUECHTE, KARTEN, LOHN, NEBEN, SPIEL, BIO, BIOGAS } from '../daten/spiel.ts';
-import { karte, RAND, TOR, weg } from '../karte.ts';
+import { karte, TOR, weg } from '../karte.ts';
 import type { ArbeitId, Art, Feld, FruchtId, Job, Maschine, NebenId, Person, Stand } from '../typen.ts';
 import { buche, euro, feld, flaeche, frucht, ha, istBio, jahrTag, klemm, melde, ort, waehle, winterruhe, zaehle, zahl, zufall, zwischen } from './basis.ts';
 import { einlagern, futterUeberschuss } from './betrieb.ts';
@@ -52,7 +52,7 @@ function rang(s: Stand, f: Feld, art: ArbeitId) {
   const r = { ernte: 100, saat: 90 + (30 - Math.min(30, c.b - d)), mahd: 70, stroh: 66, duengen: 60, pflege: 60, boden: 40 + (30 - Math.min(30, wartezeit(f.frucht, s.t))) }[art];
   return (f.zuerst ? 1000 : 0) + r + Math.min(20, s.t - f.seit);
 }
-const leererJob = (s: Stand): Job => ({ nr: ++s.lfd, typ: 'feld', art: 'boden', feld: '', m: 0, g: 0, wer: 0, leistung: 1, lohn: false, phase: 'hin', x: RAND[0], y: RAND[1], rx: 0, ry: -1, pfad: [], rest: 0, ganz: 0, bei: 0, steht: false, weg: false });
+const leererJob = (s: Stand): Job => ({ nr: ++s.lfd, typ: 'feld', art: 'boden', feld: '', m: 0, g: 0, wer: 0, leistung: 1, lohn: false, phase: 'hin', x: karte(s).rand[0], y: karte(s).rand[1], rx: 0, ry: -1, pfad: [], rest: 0, ganz: 0, bei: 0, steht: false, weg: false });
 function losfahren(s: Stand, j: Job, g: Gespann, ziel: [number, number]) {
   if (g.m) { s.jobs = s.jobs.filter(x => !(x.typ === 'heim' && x.m === g.m!.id)); j.m = g.m.id; j.x = g.m.x; j.y = g.m.y; j.rx = g.m.rx; j.ry = g.m.ry; }
   j.g = g.g?.id || 0; j.pfad = weg(karte(s), j.x, j.y, ziel[0], ziel[1]); s.jobs.push(j);
@@ -120,7 +120,7 @@ function lohnarbeit(s: Stand) {
     if (d < a || d > b || (ARBEIT[art].trocken && s.regen) || (arten[0] === 'drescher' && bald(false)) || (arten[0] === 'roder' && bald(true))) continue;
     const g = gespann(s, arten); if (!g.m || g.m.pause > s.t || (g.g && g.g.pause > s.t) || g.leistung < 1.5) continue;
     const j = leererJob(s), p = wer(s, art), satz = arten[0] === 'roder' ? 330 : ARBEIT[art].lohn;
-    Object.assign(j, { typ: 'aus', art, wer: p?.id || 0, rest: SPIEL.auswaertsTage, ganz: SPIEL.auswaertsTage, leistung: g.leistung * personFaktor(p || undefined, art) * satz * SPIEL.auswaerts }); losfahren(s, j, g, RAND); return;
+    Object.assign(j, { typ: 'aus', art, wer: p?.id || 0, rest: SPIEL.auswaertsTage, ganz: SPIEL.auswaertsTage, leistung: g.leistung * personFaktor(p || undefined, art) * satz * SPIEL.auswaerts }); losfahren(s, j, g, karte(s).rand); return;
   }
 }
 
@@ -140,8 +140,11 @@ function nutze(s: Stand, m: Maschine | undefined, h: number, dt: number) {
   const alt = Math.floor(m.ha / 1000); m.ha += h; if (Math.floor(m.ha / 1000) > alt) notiere(s, m, `${zahl(Math.floor(m.ha / 1000) * 1000)} Hektar geschafft.`);
 }
 const lerne = (s: Stand, j: Job, m: Maschine | undefined, dt: number) => { const p = s.leute.find(x => x.id === j.wer); if (p) { p.erf = Math.min(1, p.erf + dt / 900 * (m?.eig.includes('liebling') ? 2 : 1)); p.tage += dt; } };
+/** Zur Hofeinfahrt oder, wenn es näher ist, zum alten Gut. */
+function naechstesTor(s: Stand, x: number, y: number): { tor: [number, number]; gut: boolean } { const g = karte(s).gut; return g && Math.abs(g.tor[0] - x) + Math.abs(g.tor[1] - y) < Math.abs(TOR[0] - x) + Math.abs(TOR[1] - y) ? { tor: g.tor, gut: true } : { tor: TOR, gut: false }; }
 function heim(s: Stand, j: Job, m: Maschine | undefined) {
-  const k = karte(s), z = m ? platz(s, m) : RAND, p = m ? [...weg(k, j.x, j.y, TOR[0], TOR[1]), z] : weg(k, j.x, j.y, z[0], z[1]);
+  const k = karte(s), { tor, gut } = naechstesTor(s, j.x, j.y); if (m) m.gut = gut;
+  const z = m ? platz(s, m) : k.rand, p = m ? [...weg(k, j.x, j.y, tor[0], tor[1]), z] : weg(k, j.x, j.y, z[0], z[1]);
   s.jobs.push({ ...leererJob(s), typ: 'heim', art: j.art, m: j.m, g: j.g, lohn: j.lohn, pfad: p, x: j.x, y: j.y, rx: j.rx, ry: j.ry }); j.weg = true;
 }
 
@@ -189,7 +192,7 @@ function abfuhr(s: Stand, j: Job, m: Maschine | undefined, dt: number) {
   if (j.phase === 'hin') { if (fahre(j, dt)) { j.phase = 'arbeit'; j.rest = 0; } }
   else if (j.phase === 'arbeit') { // neben der Erntemaschine herfahren
     if (e.phase === 'arbeit') { j.pfad = [[e.x - (e.ry ? 0.75 : 0) - e.rx * 0.3, e.y - (e.rx ? 0.75 : 0) - e.ry * 0.3]]; fahre(j, dt, 1.2); j.rx = e.rx; j.ry = e.ry; }
-    if (j.rest > 5) { j.phase = 'zurueck'; j.pfad = weg(k, j.x, j.y, TOR[0] + 1, TOR[1]); }
+    if (j.rest > 5) { j.phase = 'zurueck'; const { tor, gut } = naechstesTor(s, j.x, j.y); j.pfad = weg(k, j.x, j.y, tor[0] + (gut ? 0 : 1), tor[1]); }
   } else if (fahre(j, dt)) { j.phase = 'hin'; j.pfad = weg(k, j.x, j.y, Math.round(e.x), Math.round(e.y)); buche(s, 'Diesel', -6); }
   nimmMit(m, j);
 }

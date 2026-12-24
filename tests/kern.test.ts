@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAHRBAR, MASCHINEN } from '../src/daten/maschinen.ts';
 import { ARBEIT, BIO, FRUECHTE, KARTEN, SPIEL } from '../src/daten/spiel.ts';
-import { FELD, HOFPLATZ, WEIDE_R, ix, karte, TOR, weg, WALD, WASSER, RAND } from '../src/karte.ts';
+import { FELD, HOFPLATZ, WEIDE_R, ix, karte, TOR, weg, WALD, WASSER } from '../src/karte.ts';
 import * as K from '../src/kern/index.ts';
 import type { Art, FruchtId, KartenId, Stand } from '../src/typen.ts';
 
 const ALLE = Object.keys(KARTEN) as KartenId[], neu = (saatgut = 1, o = {}) => { const s = K.neuesSpiel({ saatgut, ...o }); s.stufe = 8; return s; }, frisch = (saatgut = 1, o = {}) => K.neuesSpiel({ saatgut, ...o });
 const gesund = (s: Stand) => { for (const v of [s.geld, s.kredit, ...Object.values(s.lager), ...s.felder.map(f => f.boden), ...s.maschinen.map(m => m.zustand)]) assert.ok(Number.isFinite(v)); };
 
-for (const id of ALLE) test(`Karte ${id}: Felder überschneiden sich nicht, liegen frei und sind trocken erreichbar`, () => {
-  const k = karte(id), gesehen = new Set<number>();
+for (const id of ALLE) for (const land of [0, 1, 2]) test(`Karte ${id}, Ausbau ${land}: Felder überschneiden sich nicht, liegen frei und sind trocken erreichbar`, () => {
+  const k = karte({ karte: id, land }), gesehen = new Set<number>();
   for (const f of k.felder) {
     for (const [x, y] of k.spur[f.id]) {
       assert.equal(k.T[ix(x, y)], FELD); assert.ok(!gesehen.has(ix(x, y)), f.n); gesehen.add(ix(x, y)); assert.ok(x !== 16 && y !== 16, f.n + ' liegt auf der Straße');
@@ -20,7 +20,9 @@ for (const id of ALLE) test(`Karte ${id}: Felder überschneiden sich nicht, lieg
   }
   assert.equal(new Set(k.felder.map(f => f.id)).size, k.felder.length); assert.ok(k.waldrand.length > 3 && k.gras.length > 10 && k.wege.length > 3);
   for (const [x, y] of [...k.haeuser, k.kirche]) assert.ok(k.T[ix(Math.floor(x), Math.floor(y))] !== WALD);
-  assert.ok(weg(k, RAND[0], RAND[1], ...TOR).length < 25);
+  assert.ok(weg(k, k.rand[0], k.rand[1], ...TOR).length < 40); assert.equal(k.felder.length, karte(id).felder.length + land * 6);
+  for (let y = 0; y < 34; y++) for (let x = 0; x < 34; x++) if (x !== 16 && y !== 16) assert.equal(k.T[ix(x, y)], karte(id).T[ix(x, y)], 'altes Land bleibt');
+  for (const [x, y] of Object.values(k.orte)) for (const [a, b] of [[0.2, 0.2], [1.7, 0.2], [0.2, 1.7], [1.7, 1.7]]) assert.ok(![FELD, WASSER].includes(k.T[ix(Math.floor(x + a), Math.floor(y + b))]), `Dorfprojekt bei ${x},${y}`);
 });
 test('gleicher Zufallswert ergibt den gleichen Verlauf', () => { const a = neu(7), b = neu(7); K.vergehe(a, 500); K.vergehe(b, 500); assert.equal(JSON.stringify(a), JSON.stringify(b)); });
 test('H1: ohne jeden Eingriff läuft der Hof zehn Jahre, auf jeder Karte und in jedem Szenario', () => {
@@ -98,7 +100,7 @@ test('Hofstufen: frisch gibt es nur Felder und wenige Maschinen, Neues kommt ein
   s.zaehler.ernte = 1; s.zaehler.neuland = 1; K.pruefeStufe(s); assert.equal(s.stufe, 2, 'nie zwei Stufen auf einmal'); assert.ok(s.stufeNeu); s.t += SPIEL.stufenAbstand + 1; K.pruefeStufe(s); assert.equal(s.stufe, 3);
   for (let i = 1; i < K.STUFEN.length; i++) assert.ok(K.STUFEN[i].neu.length > 40 && K.STUFEN[i - 1].ziel);
 });
-test('Hofstufen sind durch normales Spielen erreichbar', async () => { const { spiele, STILE } = await import('../sim/bot.ts'); for (const karte of ALLE) { const { verlauf } = spiele(12, STILE[2], 16, { karte }); assert.equal(verlauf.at(-1)!.stufe, 8, karte); assert.ok(verlauf[5].stufe >= 4, `${karte}: Jahr 6 Stufe ${verlauf[5].stufe}`); } });
+test('Hofstufen sind durch normales Spielen erreichbar', async () => { const { spiele, STILE } = await import('../sim/bot.ts'); for (const karte of ALLE) { const { verlauf } = spiele(12, STILE[2], 16, { karte }); assert.ok(verlauf.at(-1)!.stufe >= 8, karte); assert.ok(verlauf[5].stufe >= 4, `${karte}: Jahr 6 Stufe ${verlauf[5].stufe}`); } });
 test('ein Stand aus Fassung 2 wird übernommen: Maschinen zusammengefasst, nichts Genutztes gesperrt', async () => {
   const { readFileSync } = await import('node:fs'), alt = JSON.parse(readFileSync(new URL('./stand-fassung2.json', import.meta.url), 'utf8')), s = K.lade(structuredClone(alt))!; assert.ok(s); assert.equal(s.v, K.VERSION); assert.ok(s.maschinen.every(m => MASCHINEN[m.typ])); assert.ok(s.geld >= alt.geld);
   assert.equal(s.maschinen.filter(m => K.fahrbar(m)).length, alt.maschinen.filter((m: any) => /^[tre]\d/.test(m.typ)).length, 'Traktoren und Erntemaschinen bleiben alle'); assert.ok(s.maschinen.some(m => m.name === 'Trude')); for (const k in s.gebaeude) if ((s.gebaeude as any)[k]) assert.ok(K.bauFrei(s, k as any), k);
@@ -116,6 +118,29 @@ test('das Stufenziel meldet sich nur, wenn das Geld reicht oder ein Jahr vergang
   const s = frisch(4); s.stufe = 6; s.gebaeude.solar = 1; s.geld = 5000; assert.ok(K.zielZeigen(s)); const z = K.zielSchritt(s)!; assert.equal(z.ort, 'hof'); assert.ok(!z.reicht); assert.match(z.text, /Hofladen für 32\.000 €.*fehlen noch 27\.000 €/);
   K.zielWeg(s); assert.ok(!K.zielZeigen(s)); s.t += 200; assert.ok(!K.zielZeigen(s), 'ohne Geld bleibt es still');
   s.geld = 4e5; assert.ok(K.zielSchritt(s)!.reicht); assert.ok(K.zielZeigen(s), 'sobald das Geld reicht, einmal melden'); K.zielWeg(s); s.t += 300; assert.ok(!K.zielZeigen(s), 'danach nicht wieder drängen'); s.t += 61; assert.ok(K.zielZeigen(s), 'nach einem Jahr wieder');
-  for (let i = 1; i <= 7; i++) { s.stufe = i; const q = K.zielSchritt(s); if (i === 1) assert.equal(q, null); else if (q) assert.ok(q.kosten > 0 && q.text.includes('€')); } s.stufe = 8; assert.ok(!K.zielZeigen(s));
+  for (let i = 1; i <= 7; i++) { s.stufe = i; const q = K.zielSchritt(s); if (i === 1) assert.equal(q, null); else if (q) assert.ok(q.kosten > 0 && q.text.includes('€')); } s.stufe = 10; assert.ok(!K.zielZeigen(s));
   const alt = JSON.parse(JSON.stringify(s)); delete alt.zielRuhe; delete alt.zielReif; assert.equal(K.lade(alt)!.zielRuhe, 0);
 });
+test('der Markt merkt sich Mengen: große Verkäufe drücken den Preis, kleine nicht, und er erholt sich', () => {
+  const s = neu(2), g = K.preis(s, 'weizen'); s.lager.weizen = 100; const klein = K.verkaufe(s, 'weizen', 100); assert.ok(Math.abs(klein / 100 / g - 1) < 0.001, 'kleine Höfe merken nichts'); s.lager.weizen = 2000; const gross = K.verkaufe(s, 'weizen', 2000); assert.ok(gross / 2000 < g * 0.92 && gross / 2000 > g * SPIEL.markt.tief); assert.ok(K.marktFaktor(s, 'weizen') < 0.9); assert.equal(K.marktFaktor(s, 'raps'), 1); s.lohnarbeit = false; K.vergehe(s, 330); assert.ok(K.marktFaktor(s, 'weizen') > 0.97);
+});
+test('Größe kostet: Leitung, Unterhalt und Pacht steigen erst ab 100 Hektar', () => { const s = neu(2); assert.equal(K.leitungskosten(s), 0); assert.equal(K.gebaeudekosten(s), 0); const p = K.pachtHa(s); for (const f of s.felder) f.besitz = 'pacht'; assert.ok(K.leitungskosten(s) > 500); assert.ok(K.pachtHa(s) > p * 1.05); s.gebaeude.lager = 2; assert.ok(K.gebaeudekosten(s) > 0); });
+test('Rückschläge sind begrenzt, treffen sofort und jede Antwort funktioniert auch spät', () => {
+  for (const e of K.RUECKSCHLAEGE) for (const i of [0, 1]) for (const spaet of [0, 200]) {
+    const s = neu(i + 5); s.geld = 60000; s.gebaeude.stall = 1; s.rueck = false; while (!e.wenn!(s)) K.vergehe(s, 1); s.geld = 60000; const b = 6000, g = s.geld, q = K.loeseAus(s, e.id, b)!; assert.ok(q && q.text && q.hilft, e.id); assert.ok(q.wert <= b * 1.01, `${e.id} ${q.wert}`); assert.ok(s.geld >= g - b);
+    K.vergehe(s, spaet); assert.equal(s.ereignis, e.id); s.geld = 60000; const vor = K.vorschau(s, i), r = K.antworte(s, i)!; assert.ok(r.folge, e.id); assert.deepEqual(r.wirkung, vor); assert.equal(s.schlag, null); assert.ok(s.geld >= 60000 - b); K.vergehe(s, 360); gesund(s);
+  }
+});
+test('Rückschläge: ab Stufe 4, etwa alle zwei Jahre, abschaltbar, nie ins Minus', async () => {
+  const lauf = (an: boolean) => { const s = neu(8); s.rueck = an; s.geld = 2e5; let min = 1e9; for (let i = 0; i < 7200; i++) { K.vergehe(s, 1); if (s.ereignis) { const vor = s.zaehler.stundung || 0; K.antworte(s, 0) || K.antworte(s, 1); assert.equal(s.zaehler.stundung || 0, vor); } min = Math.min(min, s.geld); } return [s.zaehler.rueckschlag || 0, min]; };
+  const [n, min] = lauf(true); assert.ok(n >= 7 && n <= 13, `${n} in 20 Jahren`); assert.ok(min > 0); assert.equal(lauf(false)[0], 0);
+  const s = frisch(8); s.stufe = 3; s.geld = 1e5; K.vergehe(s, 1500); if (s.stufe < 4) assert.ok(!s.zaehler.rueckschlag); s.geld = 100; assert.ok(K.schadenBudget(s) < 50, 'wer nichts hat, verliert nichts');
+});
+test('neues Land: Felder kommen dazu, Arbeit läuft weiter, Maschinen parken auch auf dem Gut', () => {
+  for (const karteId of ALLE) {
+    const s = neu(4, { karte: karteId }), n = s.felder.length; K.vergehe(s, 200); assert.ok(!K.kaufeLand(s), 'erst auf Stufe 9'); s.stufe = 10; s.geld = 5e6; assert.ok(K.kaufeLand(s) && K.kaufeLand(s) && !K.kaufeLand(s)); assert.equal(s.felder.length, n + 12);
+    for (const f of s.felder) K.nimmFeld(s, f.id, 'pacht'); for (let i = 0; i < 6; i++) K.stelleEin(s); for (const t of ['t220', 't220', 'e10', 'g9', 's9', 'x9']) K.kaufe(s, t, 'neu'); s.geld = 2e6; let gut = false; for (let i = 0; i < 1440; i++) { K.vergehe(s, 0.5); gut ||= s.maschinen.some(m => m.gut); } gesund(s); assert.ok(gut, 'Gut wird genutzt');
+    assert.ok(s.felder.filter(f => /^[jg]\d$/.test(f.id)).every(f => f.vor.length > 0), karteId + ': alle neuen Felder geerntet'); const l = K.lade(JSON.parse(JSON.stringify(s)))!; assert.equal(l.felder.length, s.felder.length); assert.equal(l.land, 2);
+  }
+});
+test('Dorfprojekte kosten Geld, bringen Ruf und bleiben; der neue Hof beginnt ohne', () => { const s = neu(4); s.geld = 3e6; assert.ok(!K.stifte(s, 'allee')); s.stufe = 9; for (const k of ['allee', 'spielplatz', 'muehle', 'freibad', 'turm'] as const) { const r = s.ruf; assert.ok(K.stifte(s, k)); assert.ok(s.ruf >= r); assert.ok(!K.stifte(s, k)); } assert.ok(s.ziele.projekte); const n = K.uebergib(s, 'kapital', 'marsch'); assert.deepEqual([n.projekte.length, n.land], [0, 0]); });

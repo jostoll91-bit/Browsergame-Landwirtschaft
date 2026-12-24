@@ -32,14 +32,15 @@ export function spiele(saatgut: number, stil: Stil, jahre: number, o: Parameters
     const plan = stil.bau?.find((g, i) => K.bauFrei(s, g) && s.gebaeude[g] < stil.bau!.slice(0, i + 1).filter(x => x === g).length);
     if (plan && v < 25 && K.flaeche(s) > 60) { const st = K.bauStufe(s, plan)!; if (st.preis < s.geld - K.polster(s)) { K.baue(s, plan); klicks++; if (plan === 'lager') s.verkauf = 'warten'; return; } if (st.preis < (s.geld - K.polster(s)) * 3 && K.flaeche(s) > 110) return; }
     if (stil.n === 'milch' && s.gebaeude.stall && s.gebaeude.laden && !s.sortiment.includes('kaese')) K.setzeWare(s, 0, 'kaese');
-    const a = K.vorschlag(s); if (a?.tu && (!stil.bau || !a.id.startsWith('bau_')) && a.tu()) { klicks++; folgen(s); return; }
+    let a = K.vorschlag(s); if (stil.bau && a?.id.startsWith('bau_')) { K.legeWeg(s, a.id); a = K.vorschlag(s); }
+    if (a?.tu && (!stil.bau || !a.id.startsWith('bau_')) && a.tu()) { klicks++; folgen(s); return; }
     if (s.angebote.length && s.vertraege.length < 2) { const w = s.angebote.find(x => x.preis > K.preis(s, x.frucht)); if (w) { K.nimmVertrag(s, w.nr); klicks++; } }
     if (s.geld > 90000 + K.polster(s) && s.kredit > 0) { K.tilge(s, 50000); klicks++; }
   }
   void start;
   for (let t = 0; t < jahre * 360; t += 0.25) {
     K.schritt(s, 0.25); n += 0.25;
-    if (stil.takt && n >= stil.takt) { n = 0; if (s.ereignis) { K.antworte(s, 0); klicks++; } entscheide(); }
+    if (stil.takt && n >= stil.takt) { n = 0; if (s.ereignis) { if (!K.antworte(s, 0)) K.antworte(s, 1); klicks++; } entscheide(); }
     for (const m of s.maschinen) gekauft.add(m.typ);
     if (stil.wechsel && s.kredit <= 0 && K.kannUebergeben(s)) { s = K.uebergib(s, 'kapital', s.karte === 'boerde' ? 'marsch' : 'bergland'); folgen(s); }
     if ((t + 0.25) % 360 === 0) { klicksJahr.push(klicks); klicks = 0; const j = s.jahre[0]; verlauf.push({ geld: Math.round(s.geld / 1000), kredit: Math.round(s.kredit / 1000), ha: K.flaeche(s), boden: Math.round(K.bodenSchnitt(s)), masch: s.maschinen.length, leute: s.leute.length, plus: Math.round((j?.plus || 0) / 1000), ziele: Object.keys(s.ziele).length, stufe: s.stufe }); }

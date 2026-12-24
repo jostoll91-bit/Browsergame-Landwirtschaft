@@ -1,7 +1,7 @@
 {
   "name": "hof-und-halm",
   "private": true,
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "type": "module",
   "engines": {
     "node": ">=22.18"

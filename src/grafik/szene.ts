@@ -1,12 +1,12 @@
 // Ein vollständiges Bild der Gemarkung. Keine Spiellogik.
 import { MASCHINEN } from '../daten/maschinen.ts';
 import { FRUECHTE } from '../daten/spiel.ts';
-import { B, DEICH, DORF, FELD, GRAS, H, HOF, STRASSE, WALD, WASSER, WEG, WEIDE, hash, ix, karte, type Karte } from '../karte.ts';
+import { DEICH, DORF, FELD, GRAS, HOF, STRASSE, WALD, WASSER, WEG, WEIDE, hash, ix, karte, type Karte } from '../karte.ts';
 import * as K from '../kern/index.ts';
 import type { Stand } from '../typen.ts';
 import { fahrzeug, lackVon, type Form } from './fahrzeuge.ts';
 import { bestandsHoehe, feldKachel, type Objekt } from './felder.ts';
-import { baeume, baum, dorf, hof, neben, verkehr, wild, windrad } from './welt.ts';
+import { baeume, baum, dorf, gutshof, hof, neben, projekte, verkehr, wild, windrad } from './welt.ts';
 import { bild, dunkel, iso, kreis, lichter, linie, misch, PAL, raute, sicht, vieleck, zentriere, zuSehen } from './werkzeug.ts';
 
 const flocken = Array.from({ length: 80 }, (_, i) => [hash(i, 1), hash(i, 2), 0.4 + hash(i, 3)]);
@@ -19,7 +19,7 @@ export interface Ansicht { auswahl: string | null; ueber: string | null; folge: 
 export function maschinenOrt(s: Stand, id: number): [number, number] | null { const m = s.maschinen.find(q => q.id === id); if (!m) return null; const j = s.jobs.find(q => q.m === id || q.g === id); if (j) return j.typ === 'aus' && j.phase === 'arbeit' ? null : [j.x, j.y]; return K.fahrbar(m) ? K.platz(s, m) : [20, 19]; }
 
 export function zeichne(ctx: CanvasRenderingContext2D, s: Stand, jetzt: number, an: Ansicht) {
-  const d = K.jahrTag(s.t), k = karte(s); bild.c = ctx; bild.jetzt = jetzt; bild.zeit = K.schnee(s) ? 3 : d < 150 ? 0 : d < 262 ? 1 : 2; bild.nacht = sicht.licht ? nachtBei(jetzt) : 0; lichter.length = 0;
+  const d = K.jahrTag(s.t), k = karte(s); bild.c = ctx; bild.jetzt = jetzt; bild.zeit = K.schnee(s) ? 3 : d < 150 ? 0 : d < 262 ? 1 : 2; bild.nacht = sicht.licht ? nachtBei(jetzt) : 0; lichter.length = 0; const B = sicht.b = k.b, H = sicht.t = k.h;
   if (an.folge) { const o = maschinenOrt(s, an.folge); if (o) zentriere(o[0] + 0.5, o[1] + 0.5, 0.06); }
   const z = bild.zeit, P = PAL[z], c = ctx, { dpr, zoom } = sicht, objekte: Objekt[] = [], himmel: (() => void)[] = [], duerr = s.jahrArt === 'duerre' && z === 1;
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = s.regen ? dunkel(P.himmel, 0.14) : P.himmel; c.fillRect(0, 0, sicht.w, sicht.h);
@@ -34,8 +34,9 @@ export function zeichne(ctx: CanvasRenderingContext2D, s: Stand, jetzt: number, 
     if (h >= 3 && !schneidet) objekte.push([f.r[0] + f.r[1] + f.r[2] + f.r[3] - 0.4, () => umrande(f.r, h)]);
   }
   for (const id of new Set([an.ueber, an.auswahl])) { const f = id && k.feld[id]; if (!f) continue; const [x, y, b, h] = f.r, fest = id === an.auswahl; c.setLineDash(fest ? [] : [6, 5]); c.lineJoin = 'round'; linie(fest ? '#fff7d6' : 'rgba(255,255,255,.75)', fest ? 4 : 2, ...iso(x, y), ...iso(x + b, y), ...iso(x + b, y + h), ...iso(x, y + h), ...iso(x, y), ...iso(x + b, y)); c.setLineDash([]); }
-  for (const t of baeume(k)) { const [a, b] = iso(t.x, t.y); if (zuSehen(a, b)) objekte.push([t.x + t.y, () => baum(t, P, duerr)]); }
-  hof(s, objekte, P); dorf(k, objekte); neben(s, objekte); wild(s, k, objekte, himmel); verkehr(objekte, s.gebaeude.laden > 0);
+  const platzFuer = s.projekte.map(p => k.orte[p]).filter(Boolean) as [number, number][];
+  for (const t of baeume(k)) { if (platzFuer.some(([x, y]) => t.x > x - 0.3 && t.x < x + 2.3 && t.y > y - 0.3 && t.y < y + 2.3)) continue; const [a, b] = iso(t.x, t.y); if (zuSehen(a, b)) objekte.push([t.x + t.y, () => baum(t, P, duerr)]); }
+  hof(s, objekte, P); dorf(k, objekte); neben(s, objekte); wild(s, k, objekte, himmel); verkehr(k, objekte, s.gebaeude.laden > 0); projekte(s, k, objekte, P); if (k.gut) gutshof(k.gut.r, objekte);
   k.raeder.forEach(([x, y], i) => objekte.push([x + y, () => windrad(x, y, i * 1.1)]));
   for (const m of s.maschinen) if (K.fahrbar(m) && !s.jobs.some(j => j.m === m.id) && !K.beimNachbarn(s, m)) { const [x, y] = K.platz(s, m); objekte.push([x + y + 1, () => fahrzeug({ x: x - 0.1, y: y - 0.3, rx: 0, ry: 1, id: m.id }, { zug: K.typ(m), lack: lackVon(m, K.typ(m)) })]); }
   for (const j of s.jobs) {
@@ -50,11 +51,15 @@ export function zeichne(ctx: CanvasRenderingContext2D, s: Stand, jetzt: number, 
   stimmung(s, d, jetzt); if (!an.pur) schilder(s, k, an); c.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 function kachel(s: Stand, k: Karte, x: number, y: number, t: number, a: number, b: number, duerr: boolean) {
-  const P = PAL[bild.zeit], z = bild.zeit, v = (Math.sin(x * 0.7) + Math.cos(y * 0.6) + hash(x, y, 2)) * 0.035 + 0.05, T = (i: number, j: number) => i < 0 || j < 0 || i >= B || j >= H ? -1 : k.T[ix(i, j)];
+  const P = PAL[bild.zeit], z = bild.zeit, v = (Math.sin(x * 0.7) + Math.cos(y * 0.6) + hash(x, y, 2)) * 0.035 + 0.05, T = (i: number, j: number) => i < 0 || j < 0 || i >= k.b || j >= k.h ? -1 : k.T[ix(i, j)];
   let f = t === WALD ? P.wald : t === WASSER ? P.wasser : t === STRASSE ? (z === 3 ? '#c3c7ca' : '#8b8d8f') : t === WEG ? P.weg : t === HOF ? (z === 3 ? '#dddcd6' : '#c9b793') : t === DORF || t === WEIDE || t === DEICH ? P.wiese : P.gras; if (duerr && (t === GRAS || t === WEIDE || t === DORF || t === DEICH)) f = misch(f, '#c9b45e', 0.32);
   raute(t === STRASSE || t === WASSER ? f : misch(f, '#3f5a28', Math.max(0, v)), a, b);
   if (t === DEICH) { const [p, q] = iso(x + 0.5, y + 0.5, 6); raute(misch(f, '#fff8dc', 0.16), p, q - 14, -7); if (hash(x, y, 9) < 0.35 && z !== 3 && sicht.zoom > 0.5) { kreis('#fbf8f0', p + 4, q - 5, 4, 2.8); kreis('#3a322c', p + 8, q - 6, 1.4); } return; }
   if (sicht.zoom < 0.5) return;
+  if (t === STRASSE || t === WEG) { // Brücke, wo beiderseits Wasser ist
+    const bruecke = T(x, y - 1) === WASSER && T(x, y + 1) === WASSER ? [[x, y, x + 1, y], [x, y + 1, x + 1, y + 1]] : T(x - 1, y) === WASSER && T(x + 1, y) === WASSER ? [[x, y, x, y + 1], [x + 1, y, x + 1, y + 1]] : [];
+    for (const [p, q, u, w] of bruecke) { vieleck('#a89c8a', ...iso(p, q), ...iso(u, w), ...iso(u, w, 6), ...iso(p, q, 6)); linie('#d8cfbd', 2, ...iso(p, q, 6), ...iso(u, w, 6)); }
+  }
   if (t === STRASSE) { const NS = T(x, y + 1) === STRASSE && T(x, y - 1) === STRASSE, OW = T(x + 1, y) === STRASSE && T(x - 1, y) === STRASSE; if (NS && !OW) linie('rgba(255,255,255,.75)', 1.4, ...iso(x + 0.5, y + 0.2), ...iso(x + 0.5, y + 0.75)); else if (OW && !NS) linie('rgba(255,255,255,.75)', 1.4, ...iso(x + 0.2, y + 0.5), ...iso(x + 0.75, y + 0.5)); }
   else if (t === WASSER) { const o = sicht.ruhig ? 0 : Math.sin(bild.jetzt / 1100 + x * 1.4 + y) * 6; linie('rgba(255,255,255,.35)', 1.2, a - 9 + o, b + 14, a + 3 + o, b + 14); }
   else if (t === WEG && s.jahrArt === 'nass' && hash(x, y, 4) < 0.4) kreis('rgba(90,130,150,.5)', a + 4, b + 17, 8, 3);

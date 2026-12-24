@@ -1,6 +1,14 @@
 # Spätes Spiel: Schneeball, Land und Rückschläge
 
-Vorschlag vom 24.12.2026, noch nicht umgesetzt und noch nicht freigegeben.
+Vorschlag vom 24.12.2026, am selben Tag freigegeben und mit 1.0.0-rc.6 umgesetzt.
+
+Abweichungen vom Vorschlag:
+
+- keine Versicherungen (Entscheidung des Auftraggebers)
+- Das neue Land kommt mit eigenen Stufen: „Jenseits des Bachs“ auf Stufe 9, „Das alte Gut“ auf Stufe 10. So bringt der Meisterhof nicht zu viel auf einmal.
+- fünf Dorfprojekte: Lindenallee, Spielplatz, Windmühle, Freibad, Aussichtsturm. Die Brücke gehört zur ersten Erweiterung.
+
+Ergebnis der Messung: siehe `balancing.md`.
 
 ## Befund
 
@@ -51,7 +59,7 @@ Beispiele: Hagel, trockener Sommer, Sturmschaden an der Halle, Preissturz, krank
 - Frühestens ab Stufe 4, im Schnitt alle zwei Jahre, nie zwei kurz hintereinander.
 - Kosten 10 bis 25 % eines Jahresüberschusses. Nie so viel, dass der Hof ins Minus rutscht oder etwas verliert, das er schon gebaut hat.
 - Immer mit Wahl, zum Beispiel sofort reparieren oder günstiger und langsamer. Die Antwort eilt nicht.
-- Vorsorge hilft: Versicherung, verschiedene Früchte, Lager, Werkstatt. Wer vorsorgt, spürt nur einen Teil.
+- Vorsorge hilft: verschiedene Früchte, Lager, Werkstatt. Wer vorsorgt, spürt nur einen Teil.
 - In den Einstellungen abschaltbar.
 
 Leitlinie 3 („Kein Druck“) bekäme den Zusatz: Rückschläge sind erlaubt, sie sind begrenzt, warten auf Antwort und gefährden den Hof nie.

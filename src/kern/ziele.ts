@@ -32,6 +32,11 @@ export const ZIELE: Ziel[] = [
   { id: 'vertrag5', n: 'Fünf Lieferverträge erfüllen', geld: 20000, ab: 6, ok: s => s.erfuellt >= 5 },
   { id: 'halle', n: 'Fünf fahrbare Maschinen mit eigenem Namen', geld: 5000, ab: 4, ok: s => s.maschinen.filter(m => m.name && FAHRBAR.includes(typ(m).art)).length >= 5 },
   { id: 'alles', n: 'Alle Felder der Gemarkung bewirtschaften', geld: 60000, ab: 7, ok: s => s.felder.every(f => f.besitz) },
+  { id: 'bach', n: 'Das Land jenseits des Bachs kaufen', geld: 0, ab: 9, ok: s => s.land >= 1 },
+  { id: 'projekt', n: 'Dem Dorf ein Projekt schenken', geld: 0, ab: 9, ok: s => s.projekte.length >= 1 },
+  { id: 'gut', n: 'Das alte Gut kaufen', geld: 0, ab: 10, ok: s => s.land >= 2 },
+  { id: 'projekte', n: 'Alle fünf Dorfprojekte verwirklichen', geld: 0, ab: 9, ok: s => s.projekte.length >= 5 },
+  { id: 'ha350', n: '350 Hektar bewirtschaften', geld: 0, ab: 10, ok: s => flaeche(s) >= 350 },
   { id: 'gen2', n: 'Den Hof an die nächste Generation übergeben', geld: 0, ab: 8, ok: s => s.gen >= 2 },
 ];
 /** Ziele, deren Thema schon freigeschaltet ist. */

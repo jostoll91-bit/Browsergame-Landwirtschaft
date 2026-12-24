@@ -1,6 +1,6 @@
 // Markt, Lager, Verträge, Gebäude, Betriebszweige, Bank, Monat und Jahr.
-import { BIO, BIOGAS, FRUECHTE, GEBAEUDE, HANDEL, JAHRE, KARTEN, KORN, KUH, KUNDEN, LADEN, SPIEL, WAREN, NAMEN } from '../daten/spiel.ts';
-import type { ArbeitId, Feld, FruchtId, GebaeudeId, JahrArt, NebenId, Person, Stand } from '../typen.ts';
+import { BIO, BIOGAS, FRUECHTE, GEBAEUDE, HANDEL, JAHRE, KARTEN, KORN, KUH, KUNDEN, LADEN, PROJEKTE, RUECK, SPIEL, WAREN, NAMEN } from '../daten/spiel.ts';
+import type { ArbeitId, Feld, FruchtId, GebaeudeId, JahrArt, NebenId, Person, ProjektId, Stand } from '../typen.ts';
 import { bodenSchnitt, buche, chronik, eigene, euro, feld, flaeche, ha, istBio, jahr, jahrTag, klemm, melde, monat, ort, waehle, zaehle, zahl, zufall } from './basis.ts';
 import { waehleFrucht, zuwachs } from './feldbau.ts';
 import { leasingkosten, marktMonat, nameVon, typ } from './maschinen.ts';
@@ -20,6 +20,12 @@ export function setzeWare(s: Stand, platz: number, ware: string) { if (!WAREN[wa
 export function setzeBio(s: Stand, an: boolean) {
   if (an === istBio(s)) return false; s.bio = { status: an ? 'umstellung' : 'nein', seit: s.t };
   melde(s, an ? `Umstellung auf Bio begonnen. In ${BIO.jahre} Jahren gelten die besseren Preise.` : 'Der Hof wirtschaftet wieder konventionell.', 'gut'); chronik(s, an ? 'Umstellung auf Bio begonnen.' : 'Zurück zur konventionellen Landwirtschaft.'); return true;
+}
+
+/** Ein Geschenk ans Dorf: kein Gewinn, aber auf der Karte zu sehen. */
+export function stifte(s: Stand, id: ProjektId) {
+  const p = PROJEKTE[id]; if (!p || !frei(s, 'projekte') || s.projekte.includes(id) || s.geld < p.preis) return false;
+  buche(s, 'Dorfprojekt', -p.preis); s.projekte.push(id); s.ruf = klemm(s.ruf + p.ruf, 0, 100); melde(s, `${p.n}: ${p.folge}`, 'ziel'); chronik(s, `Dem Dorf geschenkt: ${p.n}. ${p.folge}`); pruefeZiele(s); return true;
 }
 
 // ---------------- Land ----------------
@@ -47,7 +53,13 @@ export function entlasse(s: Stand, id: number) { const p = s.leute.find(x => x.i
 
 // ---------------- Markt ----------------
 const saison = (t: number) => 1 + 0.19 * Math.cos((jahrTag(t) - 65) / 180 * Math.PI);
-export const preis = (s: Stand, k: FruchtId) => FRUECHTE[k].preis * s.markt[k] * (k === 'klee' || FRUECHTE[k].frisch ? 1 : saison(s.t)) * JAHRE[s.jahrArt].preis * (s.bio.status === 'ja' ? k === 'klee' ? BIO.futter : BIO.preis : 1);
+/** Wie voll der Markt mit einer Frucht ist: 1 = normaler Preis, darunter drücken die eigenen Verkäufe. */
+const nachlass = (voll: number) => Math.max(SPIEL.markt.tief, 1 - Math.max(0, voll - SPIEL.markt.frei) * SPIEL.markt.druck);
+const aufnahme = (k: FruchtId) => FRUECHTE[k].ertrag * (k === 'klee' ? 3 : 1) * SPIEL.markt.ha;
+export const marktFaktor = (s: Stand, k: FruchtId) => nachlass(s.satt[k]);
+/** Preis für die nächste Tonne. */
+export const preis = (s: Stand, k: FruchtId) => grundpreis(s, k) * marktFaktor(s, k);
+const grundpreis = (s: Stand, k: FruchtId) => FRUECHTE[k].preis * s.markt[k] * (k === 'klee' || FRUECHTE[k].frisch ? 1 : saison(s.t)) * JAHRE[s.jahrArt].preis * (s.bio.status === 'ja' ? k === 'klee' ? BIO.futter : BIO.preis : 1);
 export const lagerVoll = (s: Stand) => KORN.reduce((n, k) => n + s.lager[k], 0);
 export function verkaufe(s: Stand, k: FruchtId, menge: number) {
   let t = Math.min(menge, s.lager[k]); if (t <= 1e-6) return 0; s.lager[k] -= t; let erloes = 0;
@@ -56,14 +68,16 @@ export function verkaufe(s: Stand, k: FruchtId, menge: number) {
     if (v.rest < 0.01) { v.rest = 0; erloes += v.bonus; s.erfuellt++; s.ruf = klemm(s.ruf + 6, 0, 100); melde(s, `${v.kunde} ist zufrieden: Vertrag erfüllt, ${euro(v.bonus)} Bonus.`, 'gut'); }
   }
   s.vertraege = s.vertraege.filter(v => v.rest > 0);
-  erloes += t * preis(s, k); buche(s, k === 'klee' ? 'Futterverkauf' : FRUECHTE[k].frisch ? 'Hackfrüchte' : 'Ernteverkauf', erloes); return erloes;
+  // In kleinen Schritten verkaufen: Jede Tonne füllt den Markt etwas mehr
+  if (t > 0) { const n = 12, g = grundpreis(s, k); for (let i = 0; i < n; i++) { erloes += t / n * g * nachlass(s.satt[k] + t / n / 2 / aufnahme(k)); s.satt[k] += t / n / aufnahme(k); } }
+  buche(s, k === 'klee' ? 'Futterverkauf' : FRUECHTE[k].frisch ? 'Hackfrüchte' : 'Ernteverkauf', erloes); return erloes;
 }
 /** Monatlicher Eigenbedarf einer Frucht für Hofladen und Biogas. */
 export const bedarf = (s: Stand, k: FruchtId) => (k === 'mais' ? bauWert(s, 'biogas') : 0) + s.sortiment.slice(0, s.gebaeude.laden).reduce((n, w) => n + (WAREN[w].roh === k ? WAREN[w].t : 0), 0);
 /** So viel bleibt bis zur nächsten Ernte auf dem Hof. */
 export const rueckhalt = (s: Stand, k: FruchtId) => { const b = bedarf(s, k); return b ? b * Math.min(12, Math.ceil(jahrTag(FRUECHTE[k].reif - jahrTag(s.t) + 20) / 30) || 12) : 0; };
 export const ueberschuss = (s: Stand, k: FruchtId) => Math.max(0, s.lager[k] - rueckhalt(s, k));
-export function verkaufeAlles(s: Stand) { let e = 0; for (const k of HANDEL) e += verkaufe(s, k, ueberschuss(s, k)); if (e > 1) melde(s, `Lager verkauft: ${euro(e)}.`, 'gut'); return e; }
+export function verkaufeAlles(s: Stand, teil = 1) { let e = 0; for (const k of HANDEL) e += verkaufe(s, k, ueberschuss(s, k) * teil); if (e > 1) melde(s, `Lager verkauft: ${euro(e)}.`, 'gut'); return e; }
 export function einlagern(s: Stand, neu: FruchtId) {
   let e = 0;
   if (FRUECHTE[neu].frisch) e = verkaufe(s, neu, ueberschuss(s, neu));
@@ -90,17 +104,24 @@ export function nimmVertrag(s: Stand, nr: number) { const v = s.angebote.find(x 
 export const kreditRahmen = (s: Stand) => Math.max(0, 150000 + eigene(s).filter(f => f.besitz === 'kauf').reduce((n, f) => n + ha(s, f), 0) * 3000 - s.kredit);
 export function tilge(s: Stand, betrag: number) { const b = Math.min(betrag, s.kredit, s.geld); if (b <= 0) return false; s.kredit -= b; s.geld -= b; pruefeZiele(s); return true; }
 export function leihe(s: Stand, betrag: number) { if (kreditRahmen(s) < betrag) return false; s.kredit += betrag; s.geld += betrag; return true; }
-export const lohnkosten = (s: Stand) => s.leute.filter(p => !p.familie).length * SPIEL.lohn;
-export const pachtkosten = (s: Stand) => s.felder.reduce((n, f) => n + (f.besitz === 'pacht' ? ha(s, f) * SPIEL.pachtHa * KARTEN[s.karte].kaufHa / 12 : 0), 0);
+export const lohnkosten = (s: Stand) => s.leute.reduce((n, p) => n + (p.familie ? 0 : lohnVon(p)), 0);
+/** Wer viel kann, verdient mehr. */
+export const lohnVon = (p: Person) => Math.round(SPIEL.lohn * (1 + p.erf * SPIEL.groesse.erfahrung) / 10) * 10;
+/** Je größer der eigene Anteil am Land der Gegend, desto mehr verlangen die Verpächter. */
+export const pachtHa = (s: Stand) => SPIEL.pachtHa * KARTEN[s.karte].kaufHa * (1 + SPIEL.groesse.pacht * Math.min(1, Math.max(0, flaeche(s) - SPIEL.groesse.abHa) / 200));
+export const pachtkosten = (s: Stand) => s.felder.reduce((n, f) => n + (f.besitz === 'pacht' ? ha(s, f) : 0), 0) * pachtHa(s) / 12;
+/** Ab einer gewissen Größe braucht der Hof Betriebsleitung, Buchhaltung und mehr Wege. */
+export const leitungskosten = (s: Stand) => Math.max(0, flaeche(s) - SPIEL.groesse.abHa) * SPIEL.groesse.jeHa / 12;
+export const gebaeudekosten = (s: Stand) => (Object.keys(GEBAEUDE) as GebaeudeId[]).reduce((n, k) => n + GEBAEUDE[k].stufen.slice(0, s.gebaeude[k]).reduce((a, q) => a + q.preis, 0), 0) * (SPIEL.groesse.gebaeude + SPIEL.groesse.jeZweig * Object.values(s.gebaeude).filter(Boolean).length) / 12;
 export const allgemeinkosten = (s: Stand) => (flaeche(s) * SPIEL.allgemein + s.maschinen.reduce((n, m) => n + typ(m).preis * SPIEL.unterhalt * (m.art === 'kauf' ? 1 : 0.5), 0)) / 12;
-export const fixkosten = (s: Stand) => SPIEL.haushalt + allgemeinkosten(s) + lohnkosten(s) + leasingkosten(s) + pachtkosten(s) + s.kredit * SPIEL.zins / 12 + Math.min(s.tilgung, s.kredit);
+export const fixkosten = (s: Stand) => SPIEL.haushalt + allgemeinkosten(s) + lohnkosten(s) + leasingkosten(s) + pachtkosten(s) + leitungskosten(s) + gebaeudekosten(s) + s.kredit * SPIEL.zins / 12 + Math.min(s.tilgung, s.kredit);
 
 // ---------------- Betriebszweige im Monat ----------------
 function zweige(s: Stand) {
   const m = monat(s), d = jahrTag(s.t), kuehe = bauWert(s, 'stall'), bio = s.bio.status === 'ja';
   if (kuehe) {
     const w = s.haltung === 'weide', draussen = w && d >= KUH.weide.von && d <= KUH.weide.bis;
-    buche(s, 'Milch', kuehe * KUH.milchTag * 30 * (w ? KUH.weide.milch : 1) * (bio ? BIO.milch : 1)); buche(s, 'Tierpflege', -kuehe * KUH.pflege);
+    buche(s, 'Milch', kuehe * KUH.milchTag * (30 - klemm(s.milchBis - s.t + 30, 0, 30) * RUECK.milch) * (w ? KUH.weide.milch : 1) * (bio ? BIO.milch : 1)); buche(s, 'Tierpflege', -kuehe * KUH.pflege);
     const braucht = kuehe * KUH.futterTag * 30 * (draussen ? KUH.weide.futter : 1), da = Math.min(braucht, s.lager.klee); s.lager.klee -= da; buche(s, 'Futterzukauf', -(braucht - da) * KUH.futterPreis * (istBio(s) ? BIO.futter : 1));
   }
   const n = s.gebaeude.laden;
@@ -119,14 +140,16 @@ function zweige(s: Stand) {
 }
 export function neuerMonat(s: Stand) {
   const m = monat(s);
-  buche(s, 'Privat', -SPIEL.haushalt); buche(s, 'Versicherung und Büro', -allgemeinkosten(s)); buche(s, 'Löhne', -lohnkosten(s)); buche(s, 'Leasing', -leasingkosten(s)); buche(s, 'Pacht', -pachtkosten(s)); buche(s, 'Zinsen', -s.kredit * SPIEL.zins / 12);
+  buche(s, 'Privat', -SPIEL.haushalt); buche(s, 'Versicherung und Büro', -allgemeinkosten(s)); buche(s, 'Löhne', -lohnkosten(s)); buche(s, 'Leasing', -leasingkosten(s)); buche(s, 'Pacht', -pachtkosten(s)); buche(s, 'Betriebsleitung', -leitungskosten(s)); buche(s, 'Gebäudeunterhalt', -gebaeudekosten(s)); buche(s, 'Zinsen', -s.kredit * SPIEL.zins / 12);
   if (s.geld > s.tilgung && s.kredit > 0) { const b = Math.min(s.tilgung, s.kredit); s.kredit -= b; s.geld -= b; }
   zweige(s);
   for (const k in s.markt) { const q = k as FruchtId; s.markt[q] = klemm(s.markt[q] + (1 - s.markt[q]) * 0.12 + (zufall(s) - 0.5) * (FRUECHTE[q].frisch ? 0.17 : 0.11), 0.7, 1.4); }
+  for (const k in s.satt) s.satt[k as FruchtId] *= SPIEL.markt.erholung;
   for (const k in s.stau) s.stau[k] *= 0.84;
   marktMonat(s); vertragsMonat(s);
   if (m === 11) buche(s, 'Flächenprämie', flaeche(s) * (SPIEL.praemie + (istBio(s) ? BIO.praemie : 0)));
-  if (s.verkauf === 'warten' && m === 2) verkaufeAlles(s);
+  // Das Lager wird im Frühjahr in drei Teilen verkauft, damit der Markt nicht auf einmal voll ist
+  if (s.verkauf === 'warten' && m >= 1 && m <= 3) verkaufeAlles(s, [0, 1 / 3, 1 / 2, 1][m]);
   if (s.verkauf === 'regel') { let e = 0; for (const k of KORN) { const r = s.regeln.preis[k]; if (m === 5 || (r && preis(s, k) >= r)) e += verkaufe(s, k, ueberschuss(s, k)); } if (e > 1) melde(s, `Verkauft nach deiner Regel: ${euro(e)}.`, 'gut'); }
   if (s.bio.status === 'umstellung' && s.t - s.bio.seit >= BIO.jahre * 360) { s.bio.status = 'ja'; melde(s, 'Der Hof ist jetzt Bio-Betrieb. Ab sofort gelten die besseren Preise.', 'ziel'); chronik(s, 'Als Bio-Betrieb anerkannt.'); }
   if (m === 1) winterwartung(s);
@@ -141,7 +164,7 @@ function winterwartung(s: Stand) {
 }
 const summe = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 /** Käufe und Verkäufe von Vermögen zählen nicht zum laufenden Ergebnis. */
-export const VERMOEGEN = ['Maschinenkauf', 'Maschinenverkauf', 'Gebäude', 'Landkauf', 'Pachtabstand', 'Zielprämie', 'Überholung'];
+export const VERMOEGEN = ['Maschinenkauf', 'Maschinenverkauf', 'Gebäude', 'Landkauf', 'Pachtabstand', 'Zielprämie', 'Überholung', 'Neues Land', 'Dorfprojekt'];
 export const laufend = (b: { ein: Record<string, number>; aus: Record<string, number> }) => { const f = (o: Record<string, number>) => Object.entries(o).reduce((n, [k, v]) => n + (VERMOEGEN.includes(k) ? 0 : v), 0); return f(b.ein) - f(b.aus); };
 function neuesJahr(s: Stand) {
   const plus = laufend(s.bilanz), e = { jahr: jahr(s) - 1, gen: s.gen, ein: s.bilanz.ein, aus: s.bilanz.aus, plus, flaeche: flaeche(s), geld: s.geld, kredit: s.kredit, art: s.jahrArt, boden: bodenSchnitt(s), maschinen: s.maschinen.length };

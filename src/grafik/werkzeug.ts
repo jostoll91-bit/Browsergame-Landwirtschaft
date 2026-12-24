@@ -1,7 +1,6 @@
 // Zeichenwerkzeug: Kamera, isometrische Umrechnung, Grundformen, Farben. Licht kommt von links oben.
-import { B, H } from '../karte.ts';
 export const KB = 64, KH = 32;
-export const sicht = { w: 1, h: 1, dpr: 1, zoom: 1, x: 0, y: 0, ruhig: false, licht: true };
+export const sicht = { w: 1, h: 1, dpr: 1, zoom: 1, x: 0, y: 0, ruhig: false, licht: true, b: 34, t: 34 }; // b und t: aktuelle Größe der Gemarkung
 /** Gemeinsamer Zustand eines Bildes: Zeichenfläche, Uhr, Jahreszeit (0 Frühling bis 3 Winter), Dunkelheit 0..1. */
 export const bild = { c: null as unknown as CanvasRenderingContext2D, jetzt: 0, zeit: 0, nacht: 0, kontur: false };
 export type Punkt = [number, number];
@@ -11,11 +10,11 @@ export const zuKachel = (px: number, py: number): Punkt => {
   return [(a + b) / 2, (b - a) / 2];
 };
 export const zuBild = (x: number, y: number, z = 0): Punkt => { const [a, b] = iso(x, y, z); return [(a - sicht.x) * sicht.zoom + sicht.w / 2, (b - sicht.y) * sicht.zoom + sicht.h / 2]; };
-export function klemmeSicht() { sicht.x = Math.max(-H * 26, Math.min(B * 26, sicht.x)); sicht.y = Math.max(60, Math.min((B + H) * 15, sicht.y)); }
+export function klemmeSicht() { sicht.x = Math.max(-sicht.t * 26, Math.min(sicht.b * 26, sicht.x)); sicht.y = Math.max(60, Math.min((sicht.b + sicht.t) * 15, sicht.y)); }
 export function zentriere(x: number, y: number, sanft = 1) { const [a, b] = iso(x, y); sicht.x += (a - sicht.x) * sanft; sicht.y += (b - sicht.y) * sanft; klemmeSicht(); }
 export function zoome(px: number, py: number, f: number) {
   const wx = (px - sicht.w / 2) / sicht.zoom + sicht.x, wy = (py - sicht.h / 2) / sicht.zoom + sicht.y;
-  sicht.zoom = Math.max(0.35, Math.min(2.6, sicht.zoom * f)); sicht.x = wx - (px - sicht.w / 2) / sicht.zoom; sicht.y = wy - (py - sicht.h / 2) / sicht.zoom; klemmeSicht();
+  sicht.zoom = Math.max(sicht.b > 34 ? 0.25 : 0.35, Math.min(2.6, sicht.zoom * f)); sicht.x = wx - (px - sicht.w / 2) / sicht.zoom; sicht.y = wy - (py - sicht.h / 2) / sicht.zoom; klemmeSicht();
 }
 export const zuSehen = (a: number, b: number, m = 90) => { const x = (a - sicht.x) * sicht.zoom + sicht.w / 2, y = (b - sicht.y) * sicht.zoom + sicht.h / 2, z = sicht.zoom; return x > -m * z && x < sicht.w + m * z && y > -m * z && y < sicht.h + m * 1.4 * z; };
 

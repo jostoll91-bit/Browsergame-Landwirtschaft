@@ -1,19 +1,21 @@
 // Der Rat: höchstens ein Hinweis zur Zeit. Er sagt, was los ist, was Abwarten kostet und was genau hilft.
 import { MASCHINEN } from '../daten/maschinen.ts';
-import { ARBEIT, ARTEN, BIO, FRUECHTE, GEBAEUDE, LOHN, SPIEL } from '../daten/spiel.ts';
-import type { ArbeitId, Art, Feld, GebaeudeId, Stand } from '../typen.ts';
+import { ARBEIT, ARTEN, BIO, FRUECHTE, GEBAEUDE, HANDEL, LAND, LOHN, PROJEKTE, SPIEL } from '../daten/spiel.ts';
+import type { ArbeitId, Art, Feld, GebaeudeId, ProjektId, Stand } from '../typen.ts';
 import { bodenSchnitt, eigene, euro, flaeche, ha, istBio, jahrTag, melde, ort, zahl } from './basis.ts';
-import { abstand, bauStufe, bauWert, baue, fixkosten, nimmFeld, stelleEin } from './betrieb.ts';
+import { abstand, bauStufe, bauWert, baue, fixkosten, marktFaktor, nimmFeld, stelleEin, stifte } from './betrieb.ts';
 import { freieLeute, geraeteFuer, gespann, lohnsatz } from './arbeit.ts';
 import { hat, kaufe, kaufeGebraucht, leistung, maxPs, mitArt, nameVon, nurGebraucht, typ, ueberhole, ueberholKosten } from './maschinen.ts';
+import { kaufeLand, neuesLand } from './stand.ts';
 import { bauFrei, frei, modellFrei, naechsteStufe } from './stufen.ts';
 
 /** titel = was ist los, warum = was es ausmacht, was = konkreter Gegenstand, nutzen = was er bringt, warten = was passiert, wenn man nichts tut. */
 export interface Vorschlag { id: string; titel: string; warum: string; was?: { typ?: string; n: string }; nutzen: string; warten: string; knopf: string; kosten: number; ort: string; art?: Art; tu?: () => boolean }
 /** So viel Geld sollte bis zur nächsten Ernte liegen bleiben: laufende Kosten, Saatgut und Dünger. */
 export const polster = (s: Stand) => {
-  const monate = Math.max(1, Math.ceil(jahrTag((s.verkauf === 'warten' && s.gebaeude.lager ? 65 : 205) - jahrTag(s.t)) / 30)), milch = bauWert(s, 'stall') * 55 + s.gebaeude.laden * 1100 + s.gebaeude.biogas * 900;
-  return Math.max(s.regeln.reserve, 3000 + Math.max(0, fixkosten(s) - milch) * monate * 0.65 + eigene(s).reduce((n, f) => n + ha(s, f) * Math.max(...f.folge.map(k => FRUECHTE[k].kosten + FRUECHTE[k].duenger)), 0) * (monate > 3 ? 0.36 : 0.12));
+  // Große Höfe haben höhere laufende Kosten und brauchen ein dickeres Polster
+  const q = Math.max(0, Math.min(1, (flaeche(s) - 100) / 100)), monate = Math.max(1, Math.ceil(jahrTag((s.verkauf === 'warten' && s.gebaeude.lager ? 65 : 205) - jahrTag(s.t)) / 30)), milch = bauWert(s, 'stall') * 55 + s.gebaeude.laden * 1100 + s.gebaeude.biogas * 900;
+  return Math.max(s.regeln.reserve, 3000 + Math.max(0, fixkosten(s) - milch) * monate * (0.65 + q * 0.2) + eigene(s).reduce((n, f) => n + ha(s, f) * Math.max(...f.folge.map(k => FRUECHTE[k].kosten + FRUECHTE[k].duenger)), 0) * (monate > 3 ? 0.36 + q * 0.18 : 0.12 + q * 0.1));
 };
 export interface Fund { n: string; typ: string; preis: number; ps: number; l: number; tu: () => boolean }
 const faehrt = (a: Art) => a === 'traktor' || a === 'drescher' || a === 'roder';
@@ -86,11 +88,16 @@ function* ideen(s: Stand): Generator<Vorschlag | null> {
   if (frei(s, 'gebaeude') && !Object.values(s.gebaeude).some(Boolean)) yield bau(s, s.geld - p * 0.75);
   const korn = eigene(s).reduce((n, f) => n + (f.folge.some(q => FRUECHTE[q].stroh) ? ha(s, f) : 0), 0), land = !frei(s, 'pacht') ? undefined : s.felder.filter(f => !f.besitz).sort((a, b) => ha(s, a) - ha(s, b)).find(f => abstand(s, f) < luft);
   if (frei(s, 'wagen') && !hat(s, 'wagen') && (hat(s, 'drescher') || korn > 40)) { const f = suche(s, 'wagen'); if (f) yield kauf(s, 'wagen_neu', 'Ein Transportwagen zahlt sich aus', `Er fährt die Ernte ab und sammelt Stroh für ${SPIEL.strohHa} € je Hektar.`, 'Es geht auch ohne, der Drescher ist dann etwas langsamer.', 'wagen', f); }
+  if (s.stufe === 6) yield bau(s, luft); // das Stufenziel geht vor weiterem Land
   if (land && v < 25) yield { id: 'land', titel: 'Du hast Luft für mehr Fläche', warum: 'Mehr Hektar bringen mehr Ernte. Der einmalige Abstand geht an den Vorpächter.', was: { n: `${ort(s, land.id).n}, ${ha(s, land)} Hektar` }, nutzen: 'Deine Leute bestellen das Feld ab sofort mit.', warten: 'Das Feld läuft nicht weg.', knopf: 'Pachten', kosten: abstand(s, land), ort: 'felder', tu: () => nimmFeld(s, land.id, 'pacht') };
-  if (s.gebaeude.lager && s.verkauf === 'sofort' && s.geld > p * 1.7) yield { id: 'lager', titel: 'Dein Lager steht leer', warum: 'Direkt nach der Ernte sind die Preise am niedrigsten.', was: { n: 'Künftig bis März einlagern' }, nutzen: 'Im Spätwinter ist Getreide meist deutlich teurer.', warten: 'Die Ernte wird weiter sofort verkauft.', knopf: 'Einlagern', kosten: 0, ort: 'buero', tu: () => { s.verkauf = 'warten'; return true; } };
+  if (s.gebaeude.lager && s.verkauf === 'sofort' && s.geld > p * 1.7) yield { id: 'lager', titel: 'Dein Lager steht leer', warum: 'Direkt nach der Ernte sind die Preise am niedrigsten.', was: { n: 'Künftig bis zum Frühjahr einlagern' }, nutzen: 'Im Spätwinter ist Getreide meist deutlich teurer.', warten: 'Die Ernte wird weiter sofort verkauft.', knopf: 'Einlagern', kosten: 0, ort: 'buero', tu: () => { s.verkauf = 'warten'; return true; } };
   if (frei(s, 'gebaeude')) yield bau(s, luft);
+  const satt = HANDEL.filter(q => marktFaktor(s, q) < 0.86).sort((a, b) => marktFaktor(s, a) - marktFaktor(s, b))[0];
+  if (satt && eigene(s).reduce((n, f) => n + (f.folge.includes(satt) ? ha(s, f) / f.folge.length : 0), 0) > SPIEL.markt.ha * 0.6) yield { id: 'satt', titel: `Zu viel ${FRUECHTE[satt].kurz} auf dem Markt`, warum: `Du verkaufst so viel davon, dass der Preis gerade ${proz(1 - marktFaktor(s, satt))} niedriger liegt.`, was: { n: 'Andere Früchte in die Fruchtfolge nehmen' }, nutzen: 'Jede Frucht hat ihren eigenen Markt. Mehr Vielfalt bringt bessere Preise.', warten: 'Der Preis erholt sich nach jedem Verkauf von allein.', knopf: '', kosten: 0, ort: 'felder' };
+  const neu = neuesLand(s); if (neu && neu.preis < luft && s.felder.filter(f => !f.besitz).length < 3) yield { id: 'neuland', titel: 'Hier wird es eng', warum: 'Fast alle Felder der Gegend gehören schon zu deinem Hof.', was: { n: neu.n }, nutzen: neu.d, warten: 'Das Land läuft nicht weg.', knopf: 'Erschließen', kosten: neu.preis, ort: 'felder', tu: () => kaufeLand(s) };
+  const pr = frei(s, 'projekte') ? (Object.keys(PROJEKTE) as ProjektId[]).find(q => !s.projekte.includes(q)) : undefined; if (pr && PROJEKTE[pr].preis < luft * 0.5) yield { id: 'projekt', titel: 'Etwas für das Dorf', warum: 'Dem Hof geht es gut, und das Konto ist gut gefüllt.', was: { n: PROJEKTE[pr].n }, nutzen: `${PROJEKTE[pr].d} Bringt kein Geld, aber einen besseren Ruf.`, warten: 'Das Dorf kommt auch so zurecht.', knopf: 'Schenken', kosten: PROJEKTE[pr].preis, ort: 'hof', tu: () => stifte(s, pr) };
 }
-const BAU_NUTZEN: Record<GebaeudeId, string> = { lager: 'Du verkaufst im März statt nach der Ernte, zu meist deutlich höheren Preisen.', werkstatt: 'Maschinen verschleißen nur noch halb so schnell.', solar: 'Bringt jeden Monat Geld, ohne dass jemand etwas tun muss.', laden: 'Verkauft Mehl, Eier oder Käse direkt an Kundschaft.', stall: 'Bringt jeden Monat Milchgeld und verbessert den Boden.', biogas: 'Macht aus deinem Mais Strom.' };
+const BAU_NUTZEN: Record<GebaeudeId, string> = { lager: 'Du verkaufst im Frühjahr statt nach der Ernte, zu meist deutlich höheren Preisen.', werkstatt: 'Maschinen verschleißen nur noch halb so schnell.', solar: 'Bringt jeden Monat Geld, ohne dass jemand etwas tun muss.', laden: 'Verkauft Mehl, Eier oder Käse direkt an Kundschaft.', stall: 'Bringt jeden Monat Milchgeld und verbessert den Boden.', biogas: 'Macht aus deinem Mais Strom.' };
 function bau(s: Stand, luft: number): Vorschlag | null {
   const geht = (g: GebaeudeId, neu: boolean) => { const st = bauStufe(s, g); return bauFrei(s, g) && st && (s.gebaeude[g] === 0) === neu && st.preis < luft; };
   const g = (['werkstatt', 'lager', 'solar', 'laden', 'stall', 'biogas'] as GebaeudeId[]).find(q => geht(q, true)) || (['lager', 'solar', 'laden', 'stall'] as GebaeudeId[]).find(q => geht(q, false)); if (!g) return null;
@@ -112,9 +119,10 @@ export interface Zielschritt { text: string; knopf: string; kosten: number; ort:
 export function zielSchritt(s: Stand): Zielschritt | null {
   if (!naechsteStufe(s)) return null; const luft = s.geld - polster(s);
   const fertig = (n: string, kosten: number, knopf: string, ort: Zielschritt['ort']): Zielschritt => ({ kosten, knopf, ort, reicht: kosten <= luft, text: kosten <= luft ? `Dafür reicht das Geld jetzt: ${n} für ${euro(kosten)}.` : s.geld < kosten ? `Am günstigsten: ${n} für ${euro(kosten)}. Es fehlen noch ${euro(kosten - s.geld)}.` : `Am günstigsten: ${n} für ${euro(kosten)}. Danach wäre das Konto bis zur Ernte knapp.` });
-  if (s.stufe === 2 || s.stufe === 5 || s.stufe === 7) {
+  if (s.stufe === 9 && !s.land) return fertig(LAND[0].n, LAND[0].preis, 'Neues Land ansehen', 'felder');
+  if ([2, 5, 7, 8, 9].includes(s.stufe)) {
     if (s.stufe === 2 && s.felder.filter(f => f.besitz).length > 4) return null;
-    const f = s.felder.filter(q => !q.besitz).sort((a, b) => abstand(s, a) - abstand(s, b))[0]; return f ? fertig(`${ort(s, f.id).n} pachten`, abstand(s, f), 'Zu den Feldern', 'felder') : null;
+    const f = s.felder.filter(q => !q.besitz && (s.stufe !== 9 || ort(s, q.id).id[0] === 'j')).sort((a, b) => abstand(s, a) - abstand(s, b))[0]; return f ? fertig(`${ort(s, f.id).n} pachten`, abstand(s, f), 'Zu den Feldern', 'felder') : null;
   }
   if (s.stufe === 3) {
     if (s.maschinen.some(m => MASCHINEN[m.typ].art === 'drescher')) return null;

@@ -2,9 +2,9 @@
 import './stil.css';
 import { ARBEIT, FOLGEN, FRUECHTE, GRUPPEN, KARTEN, MONATE, NEBEN, SPIEL } from '../daten/spiel.ts';
 import { MASCHINEN } from '../daten/maschinen.ts';
-import { B, H, ix, karte } from '../karte.ts';
+import { ix, karte } from '../karte.ts';
 import * as K from '../kern/index.ts';
-import type { ArbeitId, Art, FruchtId, GebaeudeId, KartenId, Kaufart, NebenId, Stand } from '../typen.ts';
+import type { ArbeitId, Art, FruchtId, GebaeudeId, KartenId, Kaufart, NebenId, ProjektId, Stand } from '../typen.ts';
 import { lackVon, portraet } from '../grafik/fahrzeuge.ts';
 import { maschinenOrt, zeichne, nachtBei, type Ansicht } from '../grafik/szene.ts';
 import { sicht, zentriere, zoome, zuKachel, klemmeSicht } from '../grafik/werkzeug.ts';
@@ -38,7 +38,7 @@ const TIPPS: [string, string][] = [
 function rat() {
   if (einstellung.tipp < TIPPS.length) { const [t, d] = TIPPS[einstellung.tipp]; return `<b>${t}</b><p>${d}</p><div class="tat">${knopf('tipp', einstellung.tipp === TIPPS.length - 1 ? 'Alles klar' : 'Weiter')}${knopf('tippWeg', 'Ausblenden', { k: 'hell' })}</div>`; }
   // Immer nur eine Sache: erst die neue Stufe, dann ein Rat, sonst der Weg zur nächsten Stufe
-  const e = K.ereignis(s.ereignis), v = K.vorschlag(s), q = K.STUFEN[s.stufe - 1], brief = e ? `<button class="brief" data-a="ereignis"><b>${e.n}</b><span>Jemand wartet auf eine Antwort. Es eilt nicht.</span></button>` : '';
+  const e = K.ereignis(s.ereignis), v = K.vorschlag(s), q = K.STUFEN[s.stufe - 1], brief = e ? `<button class="brief" data-a="ereignis"><b>${e.n}</b><span>${e.trifft ? 'Ein Rückschlag. Du entscheidest, was ihr daraus macht.' : 'Jemand wartet auf eine Antwort.'} Es eilt nicht.</span></button>` : '';
   if (s.stufeNeu) return `<div class="kern neu"><b>Stufe ${s.stufe}: ${q.n}</b><p>${q.neu}</p>${q.ziel ? `<p>Dein nächstes Ziel: <b class="satz">${q.ziel}</b></p>` : ''}<div class="tat">${knopf('stufeOrt', 'Ansehen')}${knopf('stufeOk', 'Gut', { k: 'hell' })}</div></div>`;
   if (!v) { if (!K.zielZeigen(s)) return brief; const z = K.zielSchritt(s); return `${brief}<div class="kern"><span class="leise">Dein nächstes Ziel</span>${stufenBalken(s)}<p>${z ? z.text : 'Alles läuft. Du musst gerade nichts tun.'}</p><div class="tat">${z ? knopf('zielOrt', z.knopf) : ''}${knopf('zielWeg', z ? 'Später' : 'Gut', { k: 'hell' })}</div></div>`; }
   if (!ratOffen) return `${brief}<button class="kern knapp" data-a="ratAuf"><span>Tipp: <b>${esc(v.titel)}</b></span><span class="mehr">ansehen</span></button>`;
@@ -79,7 +79,7 @@ const sichern = (hinweis = '') => zeige(`<h2>Sichern und einspielen</h2><p>Kopie
 const chips = (l: K.Wirkung[]) => l.length ? `<span class="chips">${l.map(w => `<span class="${w.gut ? 'plus' : 'minus'}">${esc(w.text)}</span>`).join('')}</span>` : '';
 function ereignisDialog() {
   const e = K.ereignis(s.ereignis); if (!e) return;
-  zeige(`<h2>${e.n}</h2><p>${e.t}</p>${e.a.map((a, i) => { const w = K.vorschau(s, i), text = /^[A-ZÄÖÜ]/.test(a.d) ? a.d : ''; return `<button class="antwort" data-a="antwort:${i}" ${a.geld && a.geld < 0 && s.geld < -a.geld ? 'disabled' : ''}><b>${a.n}</b>${text ? `<span>${text}</span>` : ''}${chips(w) || (text ? '' : '<span>keine Auswirkung</span>')}</button>`; }).join('')}<p class="leise">${K.rufText(s)}</p><div class="tat">${knopf('zu', 'Später entscheiden', { k: 'hell' })}</div>`);
+  zeige(`<h2>${e.n}</h2><p>${e.t}</p>${s.schlag && e.trifft ? `<div class="k hinweis"><p><b>${esc(s.schlag.text)}</b></p><p class="leise">${s.schlag.hilft}</p></div><p>Was macht ihr daraus?</p>` : ''}${e.a.map((a, i) => { const w = K.vorschau(s, i), text = /^[A-ZÄÖÜ]/.test(a.d) ? a.d : ''; return `<button class="antwort" data-a="antwort:${i}" ${s.geld < -K.betrag(s, a) ? 'disabled' : ''}><b>${a.n}</b>${text ? `<span>${text}</span>` : ''}${chips(w) || (text ? '' : '<span>keine Auswirkung</span>')}</button>`; }).join('')}<p class="leise">${K.rufText(s)}</p><div class="tat">${knopf('zu', 'Später entscheiden', { k: 'hell' })}</div>`);
 }
 const uebergabeDialog = () => zeige(`<h2>Den Hof übergeben</h2><p>Die nächste Generation beginnt in einer Gegend deiner Wahl. Was nimmt sie mit? Frühere Vorteile bleiben erhalten.</p><div class="wahlkarten">${Object.entries(K.VORTEILE).map(([k, v]) => `<button data-a="vorteil:${k}" class="${vorteil === k ? 'an' : ''}" aria-pressed="${vorteil === k}"><b>${v.n}</b><span>${v.d}</span></button>`).join('')}</div><h3>Wohin?</h3>${kartenWahl(neuKarte, 'zielKarte')}${los('Übergeben', 'uebergib')}<div class="tat">${knopf('zu', 'Noch nicht', { k: 'hell' })}</div>`);
 
@@ -93,6 +93,7 @@ const TAT: Record<string, (...a: string[]) => void> = {
   unter(k) { ui.unter[ui.reiter] = k; ui.frage = ''; $('tafel').scrollTop = 0; }, hin(k) { TAT.reiter(k); if (k === 'maschinen') ui.unter.maschinen = 'kaufen'; klappe(false); },
   zeigeFeld() { const id = ui.feld; klappe(true); if (id) { const r = K.ort(s, id).r; zentriere(r[0] + r[2] / 2, r[1] + r[3] / 2); an.auswahl = id; } },
   feld(id) { ui.feld = an.auswahl = id || null; if (id) { an.folge = 0; const r = K.ort(s, id).r; zentriere(r[0] + r[2] / 2, r[1] + r[3] / 2); } $('tafel').scrollTop = 0; },
+  neuland() { if (K.kaufeLand(s)) { klang('ziel'); K.zielWeg(s); klappe(true); zentriere(...(s.land === 1 ? [40, 16] : [20, 39]) as [number, number]); } }, stifte(id) { if (K.stifte(s, id as ProjektId)) { klang('ziel'); const o = karte(s).orte[id as ProjektId]; if (schmal()) klappe(true); zentriere(...(o || [17, 28]) as [number, number]); } },
   land(id, a) { if (K.nimmFeld(s, id, a as 'pacht' | 'kauf')) { klang('kauf'); K.zielWeg(s); } }, ende(id) { K.kuendige(s, id); }, zuerst(id) { const f = K.feld(s, id); f.zuerst = !f.zuerst; },
   fuerAlle() { const f = K.feld(s, ui.feld!), q = [...f.folge]; K.eigene(s).forEach((z, i) => { if (z !== f) K.setzeFolge(s, z.id, q.map((_, j) => q[(i + j) % q.length])); }); K.melde(s, 'Fruchtfolge für alle Felder übernommen.', 'gut'); },
   maschine(id) { ui.maschine = +id; ui.frage = ''; $('tafel').scrollTop = 0; }, kauf(t, a) { ok(K.kaufe(s, t, a as Kaufart)); }, gebraucht(nr) { ok(K.kaufeGebraucht(s, +nr)); }, weg(id) { ok(K.verkaufeMaschine(s, +id)); ui.maschine = 0; ui.frage = ''; }, ueberhole(id) { ok(K.ueberhole(s, +id)); }, lack(id, f) { const m = s.maschinen.find(q => q.id === +id); if (m) m.lack = f; },
@@ -111,7 +112,7 @@ const TAT: Record<string, (...a: string[]) => void> = {
 document.addEventListener('click', e => { starteTon(); schalteTon(einstellung.ton); const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-a]'); if (!b || b.disabled || !b.dataset.a) return; const [k, ...a] = b.dataset.a.split(':'); klang('klick'); TAT[k]?.(...a); auffrischen(true); if (k !== 'zoom') speichere(s); });
 document.addEventListener('change', e => {
   const t = e.target as HTMLInputElement, d = t.dataset;
-  if (d.w === 'ton') { einstellung.ton = t.checked; schalteTon(t.checked); merke(); } else if (d.w === 'licht') { einstellung.licht = sicht.licht = t.checked; merke(); } else if (d.w === 'schilder') { einstellung.schilder = an.schilder = t.checked; merke(); } else if (d.w === 'ernte' || d.w === 'rest') s.lohn[d.w] = t.checked; else if (d.w === 'lohnarbeit' || d.w === 'nebenarbeit') s[d.w] = t.checked; else if (d.w === 'tilgen' || d.w === 'verwalter') s.regeln[d.w] = t.checked;
+  if (d.w === 'ton') { einstellung.ton = t.checked; schalteTon(t.checked); merke(); } else if (d.w === 'licht') { einstellung.licht = sicht.licht = t.checked; merke(); } else if (d.w === 'rueck') s.rueck = t.checked; else if (d.w === 'schilder') { einstellung.schilder = an.schilder = t.checked; merke(); } else if (d.w === 'ernte' || d.w === 'rest') s.lohn[d.w] = t.checked; else if (d.w === 'lohnarbeit' || d.w === 'nebenarbeit') s[d.w] = t.checked; else if (d.w === 'tilgen' || d.w === 'verwalter') s.regeln[d.w] = t.checked;
   if (d.slot) { K.setzeFolge(s, ui.feld!, [0, 1, 2, 3].map(i => $<HTMLSelectElement>('slot' + i).value).filter(Boolean) as FruchtId[]); t.blur(); alt.tafel = ''; } if (d.ware) { K.setzeWare(s, +d.ware, t.value); t.blur(); alt.tafel = ''; }
   if (d.mname) { const m = s.maschinen.find(q => q.id === +d.mname!); if (m) { m.name = t.value.trim().slice(0, 22); K.pruefeZiele(s); } } const n = Math.max(0, Math.min(1e7, +t.value || 0)); if (d.regel) s.regeln[d.regel as 'reserve' | 'limit'] = n; if (d.preis) { if (n) s.regeln.preis[d.preis as FruchtId] = n; else delete s.regeln.preis[d.preis as FruchtId]; }
   auffrischen(d.w !== undefined || !!d.slot || !!d.ware); speichere(s);
@@ -121,7 +122,7 @@ $('dialog').addEventListener('pointerdown', e => { if (e.target === $('dialog'))
 
 // ---------------- Karte bedienen ----------------
 const zeiger = new Map<number, [number, number]>(); let zug = 0, abstand = 0;
-const orte = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return zuKachel(e.clientX - r.left, e.clientY - r.top); }, feldBei = (e: PointerEvent) => { const [x, y] = orte(e).map(Math.floor); return x >= 0 && y >= 0 && x < B && y < H ? karte(s).feldAn[ix(x, y)] : null; };
+const orte = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return zuKachel(e.clientX - r.left, e.clientY - r.top); }, feldBei = (e: PointerEvent) => { const [x, y] = orte(e).map(Math.floor); return x >= 0 && y >= 0 && x < karte(s).b && y < karte(s).h ? karte(s).feldAn[ix(x, y)] : null; };
 /** Trifft der Tipp eine Maschine auf der Karte? */
 const maschineBei = (e: PointerEvent) => { const [x, y] = orte(e); let best = 0, weit = 0.75; for (const m of s.maschinen) { if (!K.fahrbar(m)) continue; const o = maschinenOrt(s, m.id); if (!o) continue; const d = Math.hypot(o[0] + 0.25 - x, o[1] + 0.25 - y); if (d < weit) { weit = d; best = m.id; } } return best; };
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, [e.clientX, e.clientY]); zug = zeiger.size === 1 ? 0 : 99; abstand = 0; });

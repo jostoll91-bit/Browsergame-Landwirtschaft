@@ -57,5 +57,5 @@ export function feldKachel(s: Stand, karte: Karte, f: Feld, x: number, y: number
     if (stroh && frisch && i % 3 === 1 && (f.offen === 'stroh' ? fertig : !f.stroh) && !(f.offen === 'boden' && fertig) && K.hat(s, 'wagen')) objekte.push([x + y + 1, () => { const [u, w] = iso(x + 0.5, y + 0.5); boden(u + 3, w + 2, 8, 3.5); kreis('#d9b75c', u + 2, w - 4, 6, 6); kreis('#ecd183', u - 2, w - 4, 5.4, 6); linie('#b8923d', 0.9, u - 5, w - 4, u + 1, w - 4); }]);
     return;
   }
-  bestand(x, y, k, g, tag, quer, { winter, nass, fremd: fremdlauf, trocken: s.jahrArt === 'duerre' && tag > 140 && tag < 260 }, objekte);
+  bestand(x, y, k, g, tag, quer, { winter, nass, fremd: fremdlauf, trocken: (!fremdlauf && (f.schaden || 0) > 0.08) || s.jahrArt === 'duerre' && tag > 140 && tag < 260 }, objekte);
 }

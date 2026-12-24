@@ -24,7 +24,9 @@ Der Hof beginnt mit Feldern und fünf Maschinen. Jede Stufe hat ein Ziel, eine P
 | 5 Tiere | Stall, Kleegras, Transportwagen, Teilen und Leasen | 90 Hektar |
 | 6 Direkt verkaufen | Hofladen, Lieferverträge | drei verschiedene Gebäude |
 | 7 Große Technik | Rüben, Kartoffeln, Roder, größte Maschinen, Biogas | 120 Hektar |
-| 8 Meisterhof | Bio, Dauerregeln, Verwalter, Übergabe | – |
+| 8 Meisterhof | Bio, Dauerregeln, Verwalter, Übergabe | 160 Hektar |
+| 9 Über den Bach | Land „Jenseits des Bachs“, Dorfprojekte | drei Felder jenseits des Bachs |
+| 10 Gutshof | „Das alte Gut“ mit zweiter Halle | – |
 
 ## Rat und Hinweise
 
@@ -34,6 +36,14 @@ Der Hof beginnt mit Feldern und fünf Maschinen. Jede Stufe hat ein Ziel, eine P
 - Preise stehen immer da, ein fehlender Betrag zusätzlich. Beim Kauf steht, wie viele Maschinen des Modells schon in der Halle sind.
 - Ein wartendes Feld erklärt beim Antippen, worauf es wartet, was das kostet und wer einspringt.
 - Ereignisse zeigen die Wirkung jeder Antwort vorher und das Ergebnis danach. Ein guter Ruf macht Land günstiger.
+
+## Spätes Spiel
+
+- **Markt:** Verkäufe einer Frucht drücken ihren Preis, er erholt sich über Monate. Kleine Mengen bleiben ohne Wirkung. Wer einlagert, verkauft im Frühjahr in drei Teilen.
+- **Größe:** Ab 100 Hektar kommen Betriebsleitung und teurere Pacht dazu, Gebäude kosten Unterhalt, erfahrene Leute verdienen mehr.
+- **Rückschläge:** Hagel, Trockenheit, Sturm, Preissturz, kranke Kühe, Motorschaden. Ab Stufe 4, im Schnitt alle zwei Jahre. Der Schaden tritt sofort ein und ist auf einen Teil von Jahresüberschuss und Kontostand begrenzt. Die Antwort entscheidet nur, was man daraus macht, und verliert durch Warten nichts. Verschiedene Früchte, guter Boden, Werkstatt, Lager und Weide mildern den Schaden. In den Einstellungen abschaltbar. Versicherungen gibt es bewusst nicht.
+- **Neues Land:** Zwei Erweiterungen wachsen an die Karte an, das alte Land bleibt unverändert.
+- **Dorfprojekte:** Fünf Geschenke ans Dorf ohne Gewinn, dauerhaft auf der Karte zu sehen.
 
 ## Kreislauf
 
@@ -54,7 +64,7 @@ Der Hof beginnt mit Feldern und fünf Maschinen. Jede Stufe hat ein Ziel, eine P
 
 ## Betriebszweige
 
-Ackerbau mit acht Früchten, Kühe im Stall oder auf der Weide, Hofladen mit bis zu drei Waren, Biogas, Solar, Bio-Umstellung. In der Messung liegen fünf Ausrichtungen höchstens um den Faktor 1,4 auseinander.
+Ackerbau mit acht Früchten, Kühe im Stall oder auf der Weide, Hofladen mit bis zu drei Waren, Biogas, Solar, Bio-Umstellung. In der Messung liegen fünf Ausrichtungen höchstens um den Faktor 1,5 auseinander.
 
 ## Was den Spieler nie treffen soll
 
