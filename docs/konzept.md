@@ -30,6 +30,7 @@ Der Hof beginnt mit Feldern und fünf Maschinen. Jede Stufe hat ein Ziel, eine P
 
 - Ein Rat nennt immer Grund, Gegenstand, Preis, Nutzen und was ohne Kauf geschieht. „So lassen“ blendet ihn für ein Jahr aus.
 - Das Stufenziel meldet sich nur bei einem Anlass: wenn das Geld für den nächsten Schritt reicht oder ein Jahr vergangen ist. Es führt direkt zum passenden Menü. Nach Antippen oder „Später“ ist es still. Im Reiter „Ziele“ steht es immer.
+- Auf dem Handy deckt das offene Menü die Karte ganz ab. Es schließt mit dem Kreuz oder der Zurück-Taste.
 - Preise stehen immer da, ein fehlender Betrag zusätzlich. Beim Kauf steht, wie viele Maschinen des Modells schon in der Halle sind.
 - Ein wartendes Feld erklärt beim Antippen, worauf es wartet, was das kostet und wer einspringt.
 - Ereignisse zeigen die Wirkung jeder Antwort vorher und das Ergebnis danach. Ein guter Ruf macht Land günstiger.

@@ -16,8 +16,11 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const an: Ansicht = { auswahl: null, ueber: null, folge: 0, pur: false };
 const schmal = () => innerWidth <= 820;
 let s: Stand, ratOffen = !schmal(), gedrueckt = false, gesehen = 0, neuKarte: KartenId = 'boerde', neuArt = 'frei', vorteil = 'kapital', fotoJahr = 0, kinoAb = 0, dialogZu: (() => void) | null = null;
-/** Tafel zu- oder aufklappen; der Zustand wird gemerkt. */
-const klappe = (zu: boolean) => { einstellung.zu = zu; main.classList.toggle('zu', zu); };
+/** Auf dem Handy deckt das offene Menü die Karte ganz ab (gleiche Grenze wie in stil.css). */
+const handy = matchMedia('(max-width:600px),(max-width:820px) and (max-height:500px)'), verdeckt = () => handy.matches && !einstellung.zu;
+/** Tafel zu- oder aufklappen; der Zustand wird gemerkt. Auf dem Handy schließt auch die Zurück-Taste das Menü. */
+const klappe = (zu: boolean) => { einstellung.zu = zu; main.classList.toggle('zu', zu); if (verdeckt() && !history.state?.menue) try { history.pushState({ menue: 1 }, ''); } catch { /* ohne Zurück-Taste weiter */ } };
+addEventListener('popstate', () => { if (verdeckt()) { TAT.schliesseTafel(); auffrischen(true); } });
 
 // ---------------- Auffrischen ----------------
 const alt: Record<string, string> = {};
@@ -88,6 +91,7 @@ const TAT: Record<string, (...a: string[]) => void> = {
   tempo(t) { einstellung.tempo = +t; }, zoom(f) { zoome(sicht.w / 2, sicht.h / 2, +f); }, tipp() { einstellung.tipp++; }, tippWeg() { einstellung.tipp = 99; },
   reiter(k) { klappe(k === ui.reiter && !ui.feld && !ui.maschine && !einstellung.zu); ui.feld = null; an.auswahl = null; ui.maschine = 0; ui.reiter = k; ui.frage = ''; $('tafel').scrollTop = 0; },
   unter(k) { ui.unter[ui.reiter] = k; ui.frage = ''; $('tafel').scrollTop = 0; }, hin(k) { TAT.reiter(k); if (k === 'maschinen') ui.unter.maschinen = 'kaufen'; klappe(false); },
+  zeigeFeld() { const id = ui.feld; klappe(true); if (id) { const r = K.ort(s, id).r; zentriere(r[0] + r[2] / 2, r[1] + r[3] / 2); an.auswahl = id; } },
   feld(id) { ui.feld = an.auswahl = id || null; if (id) { an.folge = 0; const r = K.ort(s, id).r; zentriere(r[0] + r[2] / 2, r[1] + r[3] / 2); } $('tafel').scrollTop = 0; },
   land(id, a) { if (K.nimmFeld(s, id, a as 'pacht' | 'kauf')) { klang('kauf'); K.zielWeg(s); } }, ende(id) { K.kuendige(s, id); }, zuerst(id) { const f = K.feld(s, id); f.zuerst = !f.zuerst; },
   fuerAlle() { const f = K.feld(s, ui.feld!), q = [...f.folge]; K.eigene(s).forEach((z, i) => { if (z !== f) K.setzeFolge(s, z.id, q.map((_, j) => q[(i + j) % q.length])); }); K.melde(s, 'Fruchtfolge für alle Felder übernommen.', 'gut'); },
@@ -139,14 +143,14 @@ addEventListener('keydown', e => {
 function foto() { const c = document.createElement('canvas'), m = { ...sicht }; c.width = 480; c.height = 270; Object.assign(sicht, { w: 480, h: 270, dpr: 1, zoom: 0.42, licht: false }); zentriere(17, 17.5); zeichne(c.getContext('2d')!, s, 1000, { auswahl: null, ueber: null, folge: 0, pur: true }); Object.assign(sicht, m); try { merkeBild({ jahr: K.jahr(s), bild: c.toDataURL('image/jpeg', 0.72) }); } catch { /* ohne Bild weiter */ } }
 function kino(now: number) { if (now < kinoAb) return; kinoAb = now + 22000; const l = s.jobs.filter(j => j.m && j.phase === 'arbeit' && j.typ !== 'aus' && j.m !== an.folge); an.folge = l.length ? l[Math.floor(Math.random() * l.length)].m : 0; if (!an.folge) zentriere(18, 19); sicht.zoom = Math.max(1.1, Math.min(1.6, sicht.w / 760)); }
 {
-  const stand = lade(einstellung.platz); s = stand?.s || K.neuesSpiel(); sicht.ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; sicht.licht = einstellung.licht; an.schilder = einstellung.schilder; main.classList.toggle('zu', einstellung.zu); fotoJahr = K.jahrTag(s.t) > 195 ? K.jahr(s) : K.jahr(s) - 1; const ctx = cv.getContext('2d')!;
+  const stand = lade(einstellung.platz); s = stand?.s || K.neuesSpiel(); sicht.ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; sicht.licht = einstellung.licht; an.schilder = einstellung.schilder; if (handy.matches) einstellung.zu = true; main.classList.toggle('zu', einstellung.zu); fotoJahr = K.jahrTag(s.t) > 195 ? K.jahr(s) : K.jahr(s) - 1; const ctx = cv.getContext('2d')!;
   const groesse = () => { const r = $('buehne').getBoundingClientRect(); sicht.w = Math.max(1, r.width); sicht.h = Math.max(1, r.height); sicht.dpr = Math.min(2, devicePixelRatio || 1); cv.width = sicht.w * sicht.dpr; cv.height = sicht.h * sicht.dpr; }; new ResizeObserver(groesse).observe($('buehne')); groesse(); sicht.zoom = Math.max(0.55, Math.min(1.15, sicht.w / 900)); zentriere(17.5, 18);
   if (!stand) hilfe(); else { gesehen = s.log[0]?.nr || 0; const n = einstellung.tempo ? K.nachholen(s, (Date.now() - stand.zeit) / 1000 * einstellung.tempo) : null; if (n && n.tage > 20) zeige(`<h2>Willkommen zurück</h2><p>Der Hof hat ${n.tage} Tage ohne dich weitergearbeitet und ${n.ernten} ${n.ernten === 1 ? 'Ernte' : 'Ernten'} eingefahren.</p><p><b>${n.geld >= 0 ? 'Mehr' : 'Weniger'} auf dem Konto: ${euro(Math.abs(n.geld))}</b></p>${los('Weiter')}`); }
   let zuletzt = performance.now(), tafelAb = 0, tonAb = 0, versteckt = 0, laut = s.log[0]?.nr || 0;
   const bild = (now: number) => {
     requestAnimationFrame(bild); const dt = Math.min(0.1, (now - zuletzt) / 1000); if (dt < 0.03) return; zuletzt = now; // rund 30 Bilder je Sekunde: ruhig und schont den Akku
     if (einstellung.tempo && $('dialog').hidden) K.vergehe(s, dt * einstellung.tempo / SPIEL.sekProTag);
-    if (an.pur) kino(now); zeichne(ctx, s, now, an);
+    if (an.pur) kino(now); if (!verdeckt() || an.pur) zeichne(ctx, s, now, an);
     if (K.jahr(s) > fotoJahr && K.jahrTag(s.t) > 195) { fotoJahr = K.jahr(s); foto(); }
     if (now - tafelAb > 450) { tafelAb = now; auffrischen(); const l = s.log.filter(q => q.nr > laut); laut = s.log[0]?.nr || 0; if (l.some(q => q.art === 'ziel' || q.art === 'stufe')) klang('ziel'); else if (l.length && einstellung.tempo < 8) klang('gut'); }
     if (now - tonAb > 600) { tonAb = now; const [mx, my] = zuKachel(sicht.w / 2, sicht.h / 2); kulisse({ regen: !!s.regen, winter: K.schnee(s), sommer: K.jahrTag(s.t) > 130 && K.jahrTag(s.t) < 270, nacht: sicht.licht ? nachtBei(now) : 0, pause: !einstellung.tempo, motoren: s.jobs.filter(j => j.typ !== 'aus' && !j.steht).reduce((n, j) => n + Math.max(0, 1 - Math.hypot(j.x - mx, j.y - my) / 9) * Math.min(1.4, sicht.zoom), 0) }); }

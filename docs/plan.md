@@ -1,6 +1,6 @@
 # Fahrplan: Hof & Halm
 
-Stand: 24.12.2026, Version 1.0.0-rc.4
+Stand: 24.12.2026, Version 1.0.0-rc.5
 
 ## Etappen
 
@@ -41,6 +41,7 @@ Nach etwa fünf gespielten Hofjahren mit den Hofstufen entscheiden: „Hof & Hal
 
 ## Ideen nach 1.0
 
+- Spätes Spiel gegen den Schneeballeffekt: Vorschlag in `konzept-spaetspiel.md`, wartet auf Entscheidung
 - Maschinen für Rüben und Kartoffeln genauer unterscheiden, etwa Vorratsroder und Reinigungslader
 - Schweine und Hühner als eigene Zweige
 - Weitere Gegenden, etwa Weinbau oder Alm
